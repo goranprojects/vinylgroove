@@ -456,4 +456,18 @@ const _ow=openWrap;openWrap=function(a){_ow(a);const S=scene();WS=WS.map(h=>h.re
 $('theme').insertAdjacentHTML('afterend','<small style="display:block;margin:12px 0 4px;font-family:Arial;opacity:.75">MY SCENE – tag bands from one scene, e.g. Ex-YU, Irish, Krautrock. Leave empty to hide.</small><input id="sceneIn" placeholder="My scene" spellcheck="false" style="width:100%;box-sizing:border-box" onchange="setScene(this.value)">');$('sceneIn').value=scene();
 function setScene(v){localStorage.scene=v.replace(/[<>&"]/g,'').trim();$('sceneIn').value=scene();fillFilters();render();if(view=='stats')renderStats();if($('modal').style.display=='flex'){const r=list().find(x=>x.id==cur);if(r)showXY(r)}msg(scene()?'My scene: '+scene():'My scene switched off')}
 if(view=='stats')renderStats();else{fillFilters();render()}
+// Part 2d – recognise Ex-YU bands (MusicBrainz knows where bands come from)
+const YUC=['YU','XY','HR','RS','SI','BA','MK','ME','XK','CS'],YUP=/yugoslavia|croatia|serbia|slovenia|bosnia|macedonia|montenegro|kosovo/i;
+function xyChk(){try{return JSON.parse(localStorage.xyChk||'{}')}catch(e){return{}}}
+async function xyLook(r){const n=bandName(r),s=await(await fetch('https://musicbrainz.org/ws/2/artist/?fmt=json&limit=8&query='+encodeURIComponent('artist:"'+n+'"'))).json(),L=(s.artists||[]).filter(a=>nm(a.name)==nm(n));
+const yu=a=>YUC.includes(a.country)||YUP.test(((a.area||{}).name||'')+' '+((a['begin-area']||{}).name||''));
+if(!L.some(yu))return false;if(L.every(yu))return true;return recs.some(x=>xyName(x)==xyName(r)&&YUP.test(x.country||''))}
+let xyRun=0;async function xyScan(max,loud){if(xyRun||scene().toLowerCase()!='ex-yu')return;xyRun=1;const C=xyChk(),XY=getXY(),seen=new Set(),todo=[],found=[];
+recs.forEach(r=>{const k=xyName(r);if(k&&!seen.has(k)&&!XY.includes(k)&&!C[k]){seen.add(k);todo.push(r)}});const T=todo.slice(0,max);let i=0;
+for(const r of T){i++;if(loud)msg('Checking bands… '+i+' of '+T.length);try{const y=await xyLook(r);C[xyName(r)]=1;localStorage.xyChk=JSON.stringify(C);if(y){const X=getXY();X.push(xyName(r));localStorage.exyu=JSON.stringify(X);found.push(bandName(r))}}catch(e){}await sleep(1100)}
+xyRun=0;if(found.length){fillFilters();render();if(view=='stats')renderStats()}if(found.length||loud)msg(found.length?'Marked as Ex-YU: '+found.join(', '):'No new Ex-YU bands found')}
+$('sceneIn').insertAdjacentHTML('afterend','<button class="alt" id="xyFind" onclick="xyScan(9999,1)" style="margin-top:8px">🔎 Find Ex-YU bands</button>');
+function xyBtnShow(){$('xyFind').style.display=scene().toLowerCase()=='ex-yu'?'':'none'}xyBtnShow();
+const _ss=setScene;setScene=function(v){_ss(v);xyBtnShow()};
+setTimeout(()=>xyScan(15),8000);
 </script>
