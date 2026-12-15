@@ -171,7 +171,7 @@ const SLEEVE=GRADES.concat(['Generic','Not Graded','No Cover']);
 let recs=JSON.parse(localStorage.vinyl||'[]'),wants=JSON.parse(localStorage.wants||'[]'),cur=null,view='col',pos=0,shown=[];const $=id=>document.getElementById(id);
 localStorage.removeItem('lang');function WLS(){return ['en','hr','sr','sh','bs','sl','mk']}
 const fix=r=>{if(/\s\(\d+\)|\*/.test(r.artist||'')){r.artist0=r.artist0||r.artist;r.artist=r.artist.replace(/\s*\(\d+\)/g,'').replace(/\*/g,'').trim()}r.media=r.media||'';r.sleeve=r.sleeve||'';r.notes=r.notes||'';r.plays=r.plays||[];r.genres=r.genres||[];r.styles=r.styles||[];r.added=r.added||''};recs.forEach(fix);wants.forEach(fix);
-$('token').value=localStorage.dtoken||'';setTimeout(()=>{showROTD();onThisDay();factFeed();credFeed();grB();tokStat();if(!localStorage.dtoken)toggleSet()},0);$('mode').value=localStorage.mode||'grid';
+$('token').value=localStorage.dtoken||'';setTimeout(()=>{showROTD();onThisDay();factFeed();credFeed();grB();tokStat();},0);$('mode').value=localStorage.mode||'grid';
 function setTheme(t){if(!['plum','orange','green','paper','sage'].includes(t))t='plum';document.body.className=t=='plum'?'':(t=='paper'||t=='sage'?'lt':'dk')+' th-'+t;localStorage.theme=t;$('theme').value=t}
 setTheme(localStorage.theme||'plum');
 function save(){recs.forEach(fix);wants.forEach(fix);localStorage.vinyl=JSON.stringify(recs);localStorage.wants=JSON.stringify(wants);if(JSON.stringify(localStorage).length>45e5&&!sessionStorage.qw){sessionStorage.qw=1;alert('⚠ Vinyl Groove storage is 90% full. Please make a Backup – soon new records may not save.')}}
