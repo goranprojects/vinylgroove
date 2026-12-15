@@ -470,4 +470,6 @@ $('sceneIn').insertAdjacentHTML('afterend','<button class="alt" id="xyFind" oncl
 function xyBtnShow(){$('xyFind').style.display=scene().toLowerCase()=='ex-yu'?'':'none'}xyBtnShow();
 const _ss=setScene;setScene=function(v){_ss(v);xyBtnShow()};
 setTimeout(()=>xyScan(15),8000);
+// Part 2e – Missing albums can be closed by pressing the button again
+const _mi=missing;missing=async function(){const el=$('miss');if(el.dataset.open==cur&&el.innerHTML){el.innerHTML='';el.dataset.open='';return}el.dataset.open=cur;return _mi()};
 </script>
