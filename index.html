@@ -472,4 +472,10 @@ const _ss=setScene;setScene=function(v){_ss(v);xyBtnShow()};
 setTimeout(()=>xyScan(15),8000);
 // Part 2e – Missing albums can be closed by pressing the button again
 const _mi=missing;missing=async function(){const el=$('miss');if(el.dataset.open==cur&&el.innerHTML){el.innerHTML='';el.dataset.open='';return}el.dataset.open=cur;return _mi()};
+// Part 2f – Groove Talk on phones: more room for text, tap to pause and tap again to play
+document.head.insertAdjacentHTML('beforeend','<style>#otd.paused .tk{animation-play-state:paused!important}#otd.paused>b::after{content:" ⏸"}@media(max-width:600px){#otd{margin:10px 8px 0!important;padding:8px 10px!important;gap:8px!important;border-left-width:4px!important;font-size:14px!important}body.lt .tk{font-size:14px!important}#otd>b{font-size:16px!important}.tick{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important;mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important}}</style>');
+$('otd').addEventListener('click',e=>{if(!e.target.closest('.tk b'))$('otd').classList.toggle('paused')});
+const _otd3=onThisDay;onThisDay=function(){_otd3();const l=$('otd').querySelector(':scope>b');if(l&&matchMedia('(max-width:600px)').matches)l.textContent='💬'};
+const _cm3=closeModal;closeModal=function(){_cm3();$('otd').classList.remove('paused')};
+onThisDay();
 </script>
