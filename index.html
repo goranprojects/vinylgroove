@@ -488,7 +488,7 @@ $('settings').addEventListener('click',e=>{if(e.target.closest('button'))setTime
 const _api=api;api=async function(p){for(let i=0;i<3;i++){try{return await _api(p)}catch(e){if(e!==429)throw e;await sleep(20000)}}return _api(p)};
 let fcRun=0,fcLock=null;const fcWake=async()=>{try{if(fcRun&&navigator.wakeLock&&document.visibilityState=='visible')fcLock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',fcWake);
-const _fc=fetchCovers;fetchCovers=async function(){if(fcRun)return msg('Covers are already being fetched…');fcRun=1;await fcWake();try{await _fc()}finally{fcRun=0;try{fcLock&&fcLock.release()}catch(e){}fcLock=null}};
+const _fc=fetchCovers;fetchCovers=async function(){if(fcRun)return msg('Covers are already being fetched…');fcRun=1;await fcWake();try{await fcCore()}finally{fcRun=0;try{fcLock&&fcLock.release()}catch(e){}fcLock=null}};
 setTimeout(()=>{if(localStorage.dtoken&&recs.concat(wants).some(r=>!r.cover))fetchCovers()},6000);
 $('view').insertAdjacentHTML('beforebegin','<div id="dupBar" style="display:none;margin:12px 18px 0;padding:10px 14px;border:2px solid var(--pink);font-family:Arial;font-size:14px;align-items:center;gap:10px;flex-wrap:wrap"></div>');
 function updDup(){const b=$('dupBar'),n=view=='want'?wants.filter(inCol).length:0;b.style.display=n?'flex':'none';if(n)b.innerHTML=`<span style="flex:1;min-width:180px">⚠ <b>${n}</b> record${n>1?'s':''} on your wantlist ${n>1?'are':'is'} already in your collection</span><button class="g" onclick="dropOwned()">Remove ${n>1?'them all':'it'}</button>`}
@@ -498,4 +498,11 @@ document.head.insertAdjacentHTML('beforeend','<style>#otd.paused .tk{animation-p
 $('otd').addEventListener('click',e=>{if(!matchMedia('(hover:none)').matches)return;const o=$('otd');if(!o.classList.contains('paused')){o.classList.add('paused');e.stopImmediatePropagation();e.preventDefault()}else if(!e.target.closest('.tk b'))o.classList.remove('paused')},true);
 const _cm4=closeModal;closeModal=function(){_cm4();$('otd').classList.remove('paused')};
 updDup();
+// Part 2i – cover progress only shows on its own tab, count line shows all formats
+async function fcCore(){const C=new Set(recs),todo=recs.concat(wants).filter(r=>!r.cover||r.cover=='none'),nC=todo.filter(r=>C.has(r)).length,nW=todo.length-nC;let c=0,w=0;
+for(const r of todo){const W=!C.has(r);try{const d=await api('/releases/'+r.id);r.cover=await coverOf(d);r.genres=d.genres||[];r.styles=d.styles||[];r.tracks=tracksOf(d);r.credits=credOf(d);r.country=d.country||'';if(!r.year)r.year=d.year||0;save()}catch(e){if(e===0)return}
+W?w++:c++;if(view==(W?'want':'col')){if((W?w:c)%10==0){fillFilters();render()}msg(W?'Fetching wantlist covers '+w+'/'+nW:'Fetching covers '+c+'/'+nC)}else if(view!='stats'&&/^Fetching/.test($('status').textContent)){msg('');render()}await sleep(1100)}
+if(/^Fetching/.test($('status').textContent))msg('');if(view!='stats'){fillFilters();render()}}
+const _rn3=render;render=function(){_rn3();if(view=='stats')return;const s=$('status'),F=$('fType').value,all=list().length,inF=list().filter(r=>!F||mtype(r)==F).length;if(all>inF&&/^\d+ of \d+/.test(s.textContent))s.textContent+=' · '+all+' in all formats'};
+render();
 </script>
