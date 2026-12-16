@@ -483,4 +483,19 @@ $('rf').insertAdjacentHTML('afterend','<button class="alt" onclick="clearList(1)
 function clearList(W){const n=W?wants.length:recs.length,nm2=W?'wantlist':'collection';if(!n)return msg('Your '+nm2+' is already empty');
 if(!confirm('Delete all '+n+' records from your '+nm2+'?\n\nTip: press Backup first if you might want them back.'))return;if(!W&&!confirm('Are you sure? This empties your whole collection on this device.'))return;
 if(W)wants=[];else recs=[];save();fillFilters();render();if(view=='stats')renderStats();onThisDay();if(typeof showROTD=='function')showROTD();msg('Your '+nm2+' is now empty – you can import a new CSV')}
+// Part 2h – menu closes after a choice, covers keep going, clear owned records from the wantlist, tap Groove Talk to stop/start on phones
+$('settings').addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(()=>{$('settings').classList.remove('on');$('dots').classList.remove('open')},0)});
+const _api=api;api=async function(p){for(let i=0;i<3;i++){try{return await _api(p)}catch(e){if(e!==429)throw e;await sleep(20000)}}return _api(p)};
+let fcRun=0,fcLock=null;const fcWake=async()=>{try{if(fcRun&&navigator.wakeLock&&document.visibilityState=='visible')fcLock=await navigator.wakeLock.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',fcWake);
+const _fc=fetchCovers;fetchCovers=async function(){if(fcRun)return msg('Covers are already being fetched…');fcRun=1;await fcWake();try{await _fc()}finally{fcRun=0;try{fcLock&&fcLock.release()}catch(e){}fcLock=null}};
+setTimeout(()=>{if(localStorage.dtoken&&recs.concat(wants).some(r=>!r.cover))fetchCovers()},6000);
+$('view').insertAdjacentHTML('beforebegin','<div id="dupBar" style="display:none;margin:12px 18px 0;padding:10px 14px;border:2px solid var(--pink);font-family:Arial;font-size:14px;align-items:center;gap:10px;flex-wrap:wrap"></div>');
+function updDup(){const b=$('dupBar'),n=view=='want'?wants.filter(inCol).length:0;b.style.display=n?'flex':'none';if(n)b.innerHTML=`<span style="flex:1;min-width:180px">⚠ <b>${n}</b> record${n>1?'s':''} on your wantlist ${n>1?'are':'is'} already in your collection</span><button class="g" onclick="dropOwned()">Remove ${n>1?'them all':'it'}</button>`}
+const _rn2=render;render=function(){_rn2();updDup()};const _sv2=setView;setView=function(v){_sv2(v);updDup()};
+function dropOwned(){const L=wants.filter(inCol);if(!L.length)return;if(!confirm('Remove these '+L.length+' records from your wantlist? They are already in your collection.\n\n'+L.slice(0,10).map(w=>'• '+bandName(w)+' – '+w.title).join('\n')+(L.length>10?'\n…and '+(L.length-10)+' more':'')))return;wants=wants.filter(w=>!inCol(w));save();fillFilters();render();onThisDay();msg('Removed '+L.length+' records from your wantlist')}
+document.head.insertAdjacentHTML('beforeend','<style>#otd.paused .tk{animation-play-state:paused!important}</style>');
+$('otd').addEventListener('click',e=>{if(!matchMedia('(hover:none)').matches)return;const o=$('otd');if(!o.classList.contains('paused')){o.classList.add('paused');e.stopImmediatePropagation();e.preventDefault()}else if(!e.target.closest('.tk b'))o.classList.remove('paused')},true);
+const _cm4=closeModal;closeModal=function(){_cm4();$('otd').classList.remove('paused')};
+updDup();
 </script>
