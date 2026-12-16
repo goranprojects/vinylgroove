@@ -472,10 +472,15 @@ const _ss=setScene;setScene=function(v){_ss(v);xyBtnShow()};
 setTimeout(()=>xyScan(15),8000);
 // Part 2e – Missing albums can be closed by pressing the button again
 const _mi=missing;missing=async function(){const el=$('miss');if(el.dataset.open==cur&&el.innerHTML){el.innerHTML='';el.dataset.open='';return}el.dataset.open=cur;return _mi()};
-// Part 2f – Groove Talk on phones: more room for text, tap to pause and tap again to play
-document.head.insertAdjacentHTML('beforeend','<style>#otd.paused .tk{animation-play-state:paused!important}#otd.paused>b::after{content:" ⏸"}@media(max-width:600px){#otd{margin:10px 8px 0!important;padding:8px 10px!important;gap:8px!important;border-left-width:4px!important;font-size:14px!important}body.lt .tk{font-size:14px!important}#otd>b{font-size:16px!important}.tick{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important;mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important}}</style>');
-$('otd').addEventListener('click',e=>{if(!e.target.closest('.tk b'))$('otd').classList.toggle('paused')});
+// Part 2f – Groove Talk on phones: more room for text
+document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:600px){#otd{margin:10px 8px 0!important;padding:8px 10px!important;gap:8px!important;border-left-width:4px!important;font-size:14px!important}body.lt .tk{font-size:14px!important}#otd>b{font-size:16px!important}.tick{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important;mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)!important}}</style>');
 const _otd3=onThisDay;onThisDay=function(){_otd3();const l=$('otd').querySelector(':scope>b');if(l&&matchMedia('(max-width:600px)').matches)l.textContent='💬'};
-const _cm3=closeModal;closeModal=function(){_cm3();$('otd').classList.remove('paused')};
 onThisDay();
+// Part 2g – YouTube button, Filters button on the laptop too, clear wantlist or collection
+document.head.insertAdjacentHTML('beforeend','<style>.yt{background:#fff;color:#e00!important}@media(min-width:601px){#fBtn{display:block}#bar2 #q{order:1}#fBtn{order:2}#mode{order:3}#sort{order:4}#fBox{display:none;order:5;flex:1 1 100%}#fBox.open{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}#fBox select{width:100%!important;max-width:none!important}}</style>');
+const _sli=showListen;showListen=function(r){_sli(r);const a=$('listen').querySelector('.ytm');if(a)a.insertAdjacentHTML('afterend',`<a class="lbtn yt" target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(bandName(r)+' '+r.title+' full album')}">▶ YouTube</a>`)};
+$('rf').insertAdjacentHTML('afterend','<button class="alt" onclick="clearList(1)">🗑 Clear wantlist</button><button class="alt" onclick="clearList(0)">🗑 Clear collection</button>');
+function clearList(W){const n=W?wants.length:recs.length,nm2=W?'wantlist':'collection';if(!n)return msg('Your '+nm2+' is already empty');
+if(!confirm('Delete all '+n+' records from your '+nm2+'?\n\nTip: press Backup first if you might want them back.'))return;if(!W&&!confirm('Are you sure? This empties your whole collection on this device.'))return;
+if(W)wants=[];else recs=[];save();fillFilters();render();if(view=='stats')renderStats();onThisDay();if(typeof showROTD=='function')showROTD();msg('Your '+nm2+' is now empty – you can import a new CSV')}
 </script>
