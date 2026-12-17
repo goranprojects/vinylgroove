@@ -542,4 +542,11 @@ const _sl3=showListen;showListen=function(r){_sl3(r);$('listen').querySelectorAl
 // Part 2o – Groove Talk 10% faster on the laptop too
 const _otd4=onThisDay;onThisDay=function(){_otd4();const k=$('otd').querySelector('.tk');if(k&&!matchMedia('(max-width:600px)').matches)k.style.animationDuration=(parseFloat(k.style.animationDuration)*0.9)+'s'};
 onThisDay();
+// Part 2p – Groove Talk clicks: an album opens straight away; a name with only one album opens it too
+$('otd').addEventListener('click',e=>{const b=e.target.closest('.tk b');if(!b)return;e.stopImmediatePropagation();
+const t=b.textContent.trim(),n=nm(t),isA=x=>nm(x.artist+x.title)==n||nm(bandName(x)+x.title)==n,go=(r,w)=>{if(view!=(w?'want':'col'))setView(w?'want':'col');openModal(r.id)};
+let r=recs.find(isA);if(r)return go(r);r=wants.find(isA);if(r)return go(r,1);
+const dec=/^\d{4}s$/.test(t),M=recs.filter(x=>dec?(x.year&&Math.floor(x.year/10)*10+'s'==t):(nm(x.artist)==n||x.label==t||(x.credits||[]).some(c=>nm(c.n)==n)));
+if(!M.length)return;if(M.length==1)return go(M[0]);if(view!='col')setView('col');
+if(dec)$('fDecade').value=t;else $('q').value=t;pos=0;render();scrollTo(0,0)},true);
 </script>
