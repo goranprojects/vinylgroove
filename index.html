@@ -533,4 +533,6 @@ const MODT=['graphite','midnight'],_stm=setTheme;setTheme=function(t){if(MODT.in
 if(MODT.includes(localStorage.theme2))setTheme(localStorage.theme2);
 // Part 2l – record shops near me on Google Maps
 document.querySelector('#settings button[onclick="clearList(1)"]').insertAdjacentHTML('beforebegin','<button class="alt" onclick="window.open(\'https://www.google.com/maps/search/?api=1&query=\'+encodeURIComponent(\'vinyl record store near me\'),\'_blank\')">📍 Record shops near me</button>');
+// Part 2m – menu also closes after changing the theme or My scene
+$('settings').addEventListener('change',e=>{if(e.target.matches('select,#sceneIn'))setTimeout(()=>{$('settings').classList.remove('on');$('dots').classList.remove('open')},0)});
 </script>
