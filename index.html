@@ -555,4 +555,8 @@ $('theme').insertAdjacentHTML('beforeend','<option value="velvet">🎨 Theme: Ne
 if(localStorage.theme2=='velvet')setTheme('velvet');
 // Part 2r – glow effects for Graphite and Midnight too
 document.head.insertAdjacentHTML('beforeend','<style>body.th-graphite{--gl:255,122,69;background:radial-gradient(circle at 80% 0,#2b1a10 0,#0f0f10 55%) fixed!important}body.th-midnight{--gl:255,79,139;background:radial-gradient(circle at 80% 0,#2a1838 0,#0b1020 55%) fixed!important}body.th-graphite h1,body.th-midnight h1{text-shadow:0 0 14px rgba(var(--gl),.75)}body.th-graphite h1 i,body.th-midnight h1 i{text-shadow:0 0 16px rgba(var(--gl),.95)}body.th-graphite .fmt button.on,body.th-midnight .fmt button.on{box-shadow:0 0 16px rgba(var(--gl),.6)}body.th-graphite .card,body.th-midnight .card{box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 0 1px rgba(var(--gl),.08)}body.th-graphite .card:hover,body.th-midnight .card:hover{box-shadow:0 0 18px rgba(var(--gl),.45)}body.th-graphite #otd,body.th-midnight #otd{box-shadow:-4px 0 14px rgba(var(--gl),.35)}body.th-graphite #dots svg,body.th-midnight #dots svg{filter:drop-shadow(0 0 6px rgba(var(--gl),.8))}body.th-graphite #bar1 .ic,body.th-midnight #bar1 .ic{box-shadow:0 0 14px rgba(var(--gl),.55)}</style>');
+// Part 2s – phone status bar takes the colour of the theme
+const BARC={plum:'#4a1342',orange:'#111111',green:'#1a4430',paper:'#e4d7bc',sage:'#d2d9cf',graphite:'#161618',midnight:'#10172b',velvet:'#140e1c'};
+function setBar(){const m=document.querySelector('meta[name=theme-color]'),t=localStorage.theme2||localStorage.theme||'plum';if(m)m.content=BARC[t]||BARC.plum}
+const _stb=setTheme;setTheme=function(t){_stb(t);setBar()};setBar();
 </script>
