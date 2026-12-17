@@ -539,4 +539,7 @@ $('settings').addEventListener('change',e=>{if(e.target.matches('select,#sceneIn
 document.head.insertAdjacentHTML('beforeend','<style>#listen{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#listen .lbtn{width:44px;height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:0;outline:0;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.35)}#listen .lbtn i{font-size:25px}#listen .sp{background:#1db954;color:#000}#listen .ytm{background:#f00;color:#fff}#listen .ytm i{font-size:15px;border:2px solid #fff;border-radius:50%;padding:4px}#listen .yt{background:#fff;color:#f00!important}#listen .am{background:linear-gradient(135deg,#fa57c1,#fa2d48);color:#fff}#listen .td{background:#000;color:#fff;border:1px solid #555}</style>');
 const LIC={sp:'brand-spotify',ytm:'player-play',yt:'brand-youtube',am:'music',td:'brand-tidal'};
 const _sl3=showListen;showListen=function(r){_sl3(r);$('listen').querySelectorAll('a.lbtn').forEach(a=>{const k=Object.keys(LIC).find(c=>a.classList.contains(c));if(!k)return;a.title=a.textContent.replace(/^\W+/,'').trim();a.setAttribute('aria-label',a.title);a.innerHTML=`<i class="ti ti-${LIC[k]}"></i>`})};
+// Part 2o – Groove Talk 10% faster on the laptop too
+const _otd4=onThisDay;onThisDay=function(){_otd4();const k=$('otd').querySelector('.tk');if(k&&!matchMedia('(max-width:600px)').matches)k.style.animationDuration=(parseFloat(k.style.animationDuration)*0.9)+'s'};
+onThisDay();
 </script>
