@@ -583,4 +583,26 @@ const _msgX=msg;msg=function(t){_msgX(t);const a=$('aiStat');if(a&&$('lblBtn').s
 shrink=async function(f){try{const b=await createImageBitmap(f,{resizeWidth:1280,resizeQuality:'medium'}),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);b.close&&b.close();return c.toDataURL('image/jpeg',.85).split(',')[1]}catch(e){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.onerror=no;i.src=u})}};
 ['lblCam','lblIn'].forEach(id=>$(id).addEventListener('click',()=>{$('aiStat').textContent='📷 Waiting for the photo...'}));
 const _ail=aiLabel;aiLabel=function(inp){if(!inp.files||!inp.files[0]){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload label photo';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the label...';return _ail(inp)};
+// Part 2y – label photo shows only the version that matches the label (best match), with a button to see all versions
+function resRow(x,best){return `<div class="res"><img src="${x.thumb}"><div style="flex:1">${best?'<b style="color:var(--gold)">✓ Best match</b><br>':''}${x.title} (${x.year||'?'}) ${x.country||''}<br><small style="opacity:.75">${(x.label||[])[0]||''} · ${x.catno||''}</small></div><button onclick="addRelease(${x.id},0)">Add</button><button class="alt" onclick="addRelease(${x.id},1)">Want</button></div>`}
+function aiAll(){const L=window.AIL||[];$('results').innerHTML=L.map(x=>resRow(x,0)).join('')}
+async function aiCore(f){$('results').innerHTML='';
+const b=await shrink(f),body={contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b}},{text:'This is a photo of a vinyl record centre label (or its sleeve). Read it to identify the exact pressing. Reply only with JSON: {"artist":"","title":"","label":"","catno":"","year":"","country":""}. catno = catalogue number printed on the label. year = the year of THIS pressing if printed (a reissue year counts; if only a (P) or (C) year is shown, use it). country = country of manufacture if shown (e.g. "Made in England" = UK, "Made in Yugoslavia" = Yugoslavia). Use empty strings for anything you cannot read. Do not guess.'}]}],generationConfig:{responseMimeType:'application/json'}};
+let r;for(const m of ['gemini-flash-latest','gemini-flash-lite-latest']){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.gkey},body:JSON.stringify(body)});if(![404,429,500,503].includes(r.status))break}
+if(!r.ok)return msg([400,401,403].includes(r.status)?'Gemini did not accept the key – check it in the menu':'Gemini is busy or over the free limit – try again later ('+r.status+')');
+const j=await r.json(),t=((j.candidates||[])[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').replace(/```(json)?/g,''),a=JSON.parse(t),seen=[a.artist,a.title,a.label,a.catno,a.year,a.country].filter(Boolean).join(' · '),at=[a.artist,a.title].filter(Boolean).join(' ');
+if(!a.catno&&!at)return msg('Gemini could not read the label – try a sharper photo');
+msg('✨ Gemini read: '+seen+' – looking on Discogs...');
+const base='/database/search?type=release&format='+$('aType').value+'&per_page=100';let L=[];
+if(a.catno){$('sType').value='catno';$('aq').value=a.catno;L=(await api(base+'&catno='+encodeURIComponent(a.catno))).results||[]}
+if(!L.length&&at){$('sType').value='q';$('aq').value=at;L=(await api(base+'&q='+encodeURIComponent(at))).results||[]}
+const ar=nm(a.artist||''),cn=s=>(s||'').toLowerCase().replace(/[^a-z0-9]/g,''),C={uk:'uk',england:'uk','united kingdom':'uk',us:'us',usa:'us','united states':'us'},cc=s=>{s=(s||'').toLowerCase().trim();return C[s]||s};
+if(ar){const F=L.filter(x=>nm(x.title||'').includes(ar.split(' ')[0]));if(F.length)L=F}
+L.forEach(x=>{x.sc=(a.catno&&cn(x.catno)==cn(a.catno)?3:0)+(a.year&&String(x.year)==String(a.year)?3:0)+(a.country&&cc(x.country)==cc(a.country)?2:0)+(a.label&&(x.label||[]).some(l=>nm(l).includes(nm(a.label).split(' ')[0]))?1:0)});
+L.sort((p,q)=>q.sc-p.sc);window.AIL=L;
+if(!L.length)return msg('✨ Gemini read: '+seen+' – nothing found on Discogs, edit the search and try again');
+const top=L[0].sc,B=L.filter(x=>x.sc==top),best=B.length<L.length?B:L.slice(0,1);
+$('results').innerHTML=best.map((x,i)=>resRow(x,i==0)).join('')+(L.length>best.length?`<button class="alt" style="width:100%;margin-top:8px" onclick="aiAll()">Not this one? Show all ${L.length} versions</button>`:'');
+msg('✨ Gemini read: '+seen)}
+aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload label photo';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the label...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the label – try again')})};
 </script>
