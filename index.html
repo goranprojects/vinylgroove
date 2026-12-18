@@ -673,4 +673,17 @@ const _sth=setTheme;setTheme=function(t){_sth(t);$('thBox').style.display='none'
 // Part 2ah – photo buttons say record / CD / cassette depending on the tab
 function lblTxt(){const n={Vinyl:'record',CD:'CD',Cassette:'cassette'}[$('aType').value]||'record',b=$('lblBtn').children;b[0].textContent='📷 Scan a '+n+' (AI)'}
 const _sfm=setFmt;setFmt=function(v,b){_sfm(v,b);lblTxt()};lblTxt();$('aType').addEventListener('change',lblTxt);
+// Part 2am – while Add vinyl is open the search/filter row hides; results show records you already own
+document.head.insertAdjacentHTML('beforeend','<style>body.adding #bar2{display:none!important}.own{color:var(--gold);font-weight:bold}</style>');
+new MutationObserver(()=>document.body.classList.toggle('adding',$('addBox').style.display=='block')).observe($('addBox'),{attributes:true,attributeFilter:['style']});
+function nrm(s){return (s||'').toLowerCase().replace(/\s*\(\d+\)/g,'').replace(/[^a-z0-9\u00c0-\u024f\u0400-\u04ff]+/g,'')}
+function resInfo(row){if(!row.dataset.rid){const b=row.querySelector('button[onclick^="addRelease("]'),m=b&&b.getAttribute('onclick').match(/addRelease\((\d+)/),d=row.querySelector('div'),t=d?d.textContent.replace(/^✓ Best match/,'').trim():'',p=t.match(/^(.*) \((?:\d{4}|\?)\)/),at=p?p[1]:'',i=at.indexOf(' - ');row.dataset.rid=m?m[1]:'-';row.dataset.ra=i>0?at.slice(0,i):'';row.dataset.rt=i>0?at.slice(i+3):at}return {id:row.dataset.rid,artist:row.dataset.ra,title:row.dataset.rt}}
+function sameAlbum(a,r){return !!nrm(a.title)&&nrm(a.title)==nrm(r.title)&&nrm(a.artist)==nrm(bandName(r))}
+function markOwned(){[...$('results').querySelectorAll('.res')].forEach(row=>{const x=resInfo(row),d=row.querySelector('div'),o=d&&d.querySelector('.own');if(!d||x.id=='-')return;if(o){o.nextSibling&&o.nextSibling.remove();o.remove()}let t='';
+if(recs.some(r=>r.id==x.id))t='✓ Already in your collection';else if(recs.some(r=>sameAlbum(x,r)))t='You have another version of this album';else if(wants.some(r=>r.id==x.id))t='♥ On your wantlist';
+if(t)d.insertAdjacentHTML('afterbegin','<span class="own">'+t+'</span><br>')})}
+new MutationObserver(markOwned).observe($('results'),{childList:true});
+const _arO=addRelease;addRelease=async function(id,toWant){const L=toWant?wants:recs;if(L.some(x=>x.id==id))return msg(toWant?'Already on your wantlist':'Already in your collection');
+if(!toWant){const row=[...$('results').querySelectorAll('.res')].find(r=>resInfo(r).id==String(id)),x=row&&resInfo(row),o=x&&recs.find(r=>sameAlbum(x,r));if(o&&!confirm('You already have '+bandName(o)+' – '+o.title+(o.year?' ('+o.year+(o.country?', '+o.country:'')+')':'')+'.\n\nAdd this version too?'))return}
+const res=await _arO(id,toWant);markOwned();return res};
 </script>
