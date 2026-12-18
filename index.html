@@ -637,4 +637,6 @@ aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiS
 (()=>{const t=$('sceneIn'),h=t.previousElementSibling,d=document.createElement('div');d.id='scBox';d.style.display='none';h.before(d);d.append(h,t);h.style.marginTop='4px';d.insertAdjacentHTML('beforebegin','<button id="scBtn" class="alt" style="width:100%;margin-top:8px" onclick="event.stopPropagation();const b=$(\'scBox\');b.style.display=b.style.display==\'block\'?\'none\':\'block\'"></button>')})();
 function scLbl(){const s=scene();$('scBtn').textContent='🎵 My scene'+(s?': '+s:'')}scLbl();
 const _ssc=setScene;setScene=function(v){_ssc(v);scLbl();$('scBox').style.display='none'};
+// Part 2ad – My scene above Theme in the menu
+$('theme').before($('scBtn'),$('scBox'));$('scBtn').style.marginTop='0';$('theme').style.marginTop='8px';
 </script>
