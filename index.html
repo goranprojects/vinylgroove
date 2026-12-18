@@ -725,14 +725,19 @@ x.font='700 44px Arial,sans-serif';x.fillText(recs.length==1?'RECORD':'RECORDS',
 const ar=new Set(recs.map(r=>bandName(r))).size,gs=count(recs.flatMap(r=>r.styles&&r.styles.length?r.styles:(r.genres||[])));
 x.globalAlpha=.75;x.font='38px Arial,sans-serif';x.fillText(ar+' artists'+(gs.length?' · mostly '+gs[0][0]:''),W/2,y+140);x.globalAlpha=1;
 brand(x,W,H-110,wh,acc);return c}
-function cardShow(c,name,text){let o=$('cardOv');if(!o){o=document.createElement('div');o.id='cardOv';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px';o.onclick=e=>{if(e.target==o)o.style.display='none'};document.body.append(o)}
-o.innerHTML='<img id="cardImg" style="max-height:70vh;max-width:92vw;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6)"><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="cardSh" class="icg">📲 Share</button><button id="cardDl" class="alt">⬇ Save picture</button><button id="cardX" class="alt">Close</button></div>';
-o.style.display='flex';$('cardImg').src=c.toDataURL('image/jpeg',.9);$('cardX').onclick=()=>o.style.display='none';
-const file=()=>new Promise(ok=>c.toBlob(b=>ok(new File([b],name+'.jpg',{type:'image/jpeg'})),'image/jpeg',.9));
-$('cardDl').onclick=async()=>{const f=await file(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
-$('cardSh').onclick=async()=>{const f=await file();try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text});else $('cardDl').onclick()}catch(e){}}}
-async function shareRec(){const r=list().find(x=>x.id==cur);if(!r)return;msg('Making your picture…');try{const w=view=='want',c=await spinCard(r,w);cardShow(c,'grooveby-'+(w?'wantlist':'now-spinning'),(w?'On my wantlist: ':'Now spinning: ')+bandName(r)+' – '+r.title+' 🎶 #Grooveby');msg('')}catch(e){msg('Could not make the picture – try again')}}
-async function shareColl(){if(!recs.length)return msg('Add some records first');msg('Making your picture…');try{const c=await collCard();cardShow(c,'grooveby-my-collection','My record collection: '+recs.length+' records 🎶 #Grooveby');msg('')}catch(e){msg('Could not make the picture – try again')}}
+const CC={};// share pictures are made in the background so Share opens straight away
+function toFile(c,name){return new Promise(ok=>c.toBlob(b=>ok(new File([b],name+'.jpg',{type:'image/jpeg'})),'image/jpeg',.9))}
+function prep(key,make,name,text){if(CC[key])return CC[key].p;const e=CC[key]={text};e.p=make().then(c=>toFile(c,name)).then(f=>{e.f=f}).catch(()=>{delete CC[key]});return e.p}
+async function sendCard(e){const f=e.f;if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:e.text});return}catch(er){if(er.name=='AbortError')return;if(er.name=='NotAllowedError')return tapShare(e)}}
+const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);msg('Picture saved to your Downloads')}
+function tapShare(e){let o=$('cardOv');if(!o){o=document.createElement('div');o.id='cardOv';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9998;display:flex;align-items:center;justify-content:center';o.onclick=v=>{if(v.target==o)o.style.display='none'};document.body.append(o)}
+o.innerHTML='<button class="icg" style="padding:18px 30px;font-size:20px">📲 Tap to share</button>';o.style.display='flex';o.firstChild.onclick=()=>{o.style.display='none';sendCard(e)}}
+async function shareNow(key,make,name,text){const e=CC[key];if(e&&e.f)return sendCard(e);msg('Making your picture…');await prep(key,make,name,text);const e2=CC[key];if(!e2||!e2.f)return msg('Could not make the picture – try again');msg('');sendCard(e2)}
+function recArgs(r){const w=view=='want';return ['r'+r.id+(w?'w':'')+r.cover+document.body.className,()=>spinCard(r,w),'grooveby-'+(w?'wantlist':'now-spinning'),(w?'On my wantlist: ':'Now spinning: ')+bandName(r)+' – '+r.title+' 🎶 #Grooveby']}
+function collArgs(){return ['c'+recs.length+(recs.length?recs[recs.length-1].id:'')+document.body.className,collCard,'grooveby-my-collection','My record collection: '+recs.length+' records 🎶 #Grooveby']}
+function shareRec(){const r=list().find(x=>x.id==cur);if(r)shareNow(...recArgs(r))}
+function shareColl(){if(!recs.length)return msg('Add some records first');shareNow(...collArgs())}
+const _omC=openModal;openModal=async function(id){const res=await _omC(id),r=list().find(x=>x.id==id);if(r)setTimeout(()=>prep(...recArgs(r)),300);return res};
 $('xyBtn').parentNode.insertAdjacentHTML('beforeend','<button class="alt" id="shareRecBtn" onclick="shareRec()">📲 Share</button>');
-const _rsC=renderStats;renderStats=function(){_rsC();$('stats').insertAdjacentHTML('afterbegin','<div style="grid-column:1/-1"><button class="grAll" onclick="shareColl()"><span class="ic"><i class="ti ti-share"></i></span>Share my collection</button></div>')};
+const _rsC=renderStats;renderStats=function(){_rsC();$('stats').insertAdjacentHTML('afterbegin','<div style="grid-column:1/-1"><button class="grAll" onclick="shareColl()"><span class="ic"><i class="ti ti-share"></i></span>Share my collection</button></div>');if(recs.length)setTimeout(()=>prep(...collArgs()),500)};
 </script>
