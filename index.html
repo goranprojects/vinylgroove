@@ -197,8 +197,10 @@ L.push(Object.assign({id,artist:get(r,'Artist'),title:get(r,'Title'),label:get(r
 year:parseInt(get(r,'Released'))||0,added:get(r,'Date Added')||new Date().toISOString(),genres:[],styles:[],cover:'',plays:[]},grades));added++});
 save();fillFilters();render();onThisDay();msg('Imported '+added+' new, updated '+upd+'. Click FETCH COVERS.')};rd.readAsText(file)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function api(path){const t=localStorage.dtoken;if(!t){msg('Please save your Discogs token first');throw 0}
-const r=await fetch('https://api.discogs.com'+path+(path.includes('?')?'&':'?')+'token='+t);if(!r.ok)throw r.status;return r.json()}
+const DGK='stoLAdTGOkeOZSesZfrH',DGS='hWRCmdfmSjLvewKkJZyKTYtBZNbeTYfi';
+async function api(path){const t=localStorage.dtoken,k=DGK&&!/^\/(users|oauth)\//.test(path);if(!t&&!k){msg('Please save your Discogs token first');throw 0}
+const go=a=>fetch('https://api.discogs.com'+path+(path.includes('?')?'&':'?')+a);let r=await go(k?'key='+DGK+'&secret='+DGS:'token='+t);
+if(k){window.dgOk=r.status!=401&&r.status!=403;if(!dgOk&&t)r=await go('token='+t)}if(!r.ok)throw r.status;return r.json()}
 function tracksOf(d){return (d.tracklist||[]).filter(t=>t.type_!='heading').map(t=>({p:t.position,t:t.title,d:t.duration}))}
 async function fetchCovers(){const todo=recs.concat(wants).filter(r=>!r.cover||r.cover=='none');let n=0;for(const r of todo){try{const d=await api('/releases/'+r.id);
 r.cover=await coverOf(d);r.genres=d.genres||[];r.styles=d.styles||[];r.tracks=tracksOf(d);r.credits=credOf(d);r.country=d.country||'';if(!r.year)r.year=d.year||0;save()}catch(e){if(e===0)return}
@@ -273,7 +275,7 @@ function credOf(d){const m={};(d.extraartists||[]).concat(...(d.tracklist||[]).m
 function showCredits(r){const el=$('credits');if(!r.credits){el.textContent='Loading credits...';return}if(!r.credits.length){el.textContent='No credits listed on Discogs.';return}
 const L=r.credits.map(p=>({p,o:recs.filter(x=>x.id!=r.id&&(x.credits||[]).some(c=>c.id==p.id))})).sort((a,b)=>b.o.length-a.o.length),miss=recs.filter(x=>!x.credits).length;
 el.innerHTML=L.map(({p,o})=>`<div class="cr"><b>${p.n}</b> <span>${p.ro.join(', ')}</span>${o.length?`<details><summary>also on ${o.length} of your records</summary>${o.map(x=>`<a onclick="saveModal();openModal('${x.id}')">${x.artist} – ${x.title}</a>`).join('')}</details>`:''}</div>`).join('')+(miss?`<small style="color:#888">Collecting credits: ${miss} left</small>`:'')}
-async function credFeed(){if(!localStorage.dtoken)return;for(const r of recs){if(r.credits)continue;try{const d=await api('/releases/'+r.id);r.credits=credOf(d);if(!r.tracks)r.tracks=tracksOf(d);try{save()}catch(e){return}}catch(e){if(e===0)return;if(e===404)r.credits=[];if(e===429)await sleep(30000)}await sleep(1500)}onThisDay()}
+async function credFeed(){if(!localStorage.dtoken&&!DGK)return;for(const r of recs){if(r.credits)continue;try{const d=await api('/releases/'+r.id);r.credits=credOf(d);if(!r.tracks)r.tracks=tracksOf(d);try{save()}catch(e){return}}catch(e){if(e===0)return;if(e===404)r.credits=[];if(e===429)await sleep(30000)}await sleep(1500)}onThisDay()}
 function goodSents(r,w){const t=(r.title||'').toLowerCase().trim(),a=(r.artist||'').toLowerCase().trim();return lat(w.x).split(/(?<=[.!?])\s+/).filter(x=>x.length>40&&x.length<220).filter(x=>{const l=x.toLowerCase();return !(t&&l.includes(t))&&!(a&&l.includes(a))})}
 function nm(s){return(s||'').toLowerCase().replace(/\s*\(\d+\)/g,'').replace(/[^a-z0-9čćšđž]/g,'')}
 function inWant(r){return wants.some(w=>w.id==r.id||(nm(w.artist)==nm(r.artist)&&nm(w.title)==nm(r.title)))}
@@ -514,7 +516,7 @@ const _api=api;api=async function(p){for(let i=0;i<3;i++){try{return await _api(
 let fcRun=0,fcLock=null;const fcWake=async()=>{try{if(fcRun&&navigator.wakeLock&&document.visibilityState=='visible')fcLock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',fcWake);
 const _fc=fetchCovers;fetchCovers=async function(){if(fcRun)return msg('Covers are already being fetched…');fcRun=1;await fcWake();try{await fcCore()}finally{fcRun=0;try{fcLock&&fcLock.release()}catch(e){}fcLock=null}};
-setTimeout(()=>{if(localStorage.dtoken&&recs.concat(wants).some(r=>!r.cover))fetchCovers()},6000);
+setTimeout(()=>{if((localStorage.dtoken||DGK)&&recs.concat(wants).some(r=>!r.cover))fetchCovers()},6000);
 $('view').insertAdjacentHTML('beforebegin','<div id="dupBar" style="display:none;margin:12px 18px 0;padding:10px 14px;border:2px solid var(--pink);font-family:Arial;font-size:14px;align-items:center;gap:10px;flex-wrap:wrap"></div>');
 function updDup(){const b=$('dupBar'),n=view=='want'?wants.filter(inCol).length:0;b.style.display=n?'flex':'none';if(n)b.innerHTML=`<span style="flex:1;min-width:180px">⚠ <b>${n}</b> record${n>1?'s':''} on your wantlist ${n>1?'are':'is'} already in your collection</span><button class="g" onclick="dropOwned()">Remove ${n>1?'them all':'it'}</button>`}
 const _rn2=render;render=function(){_rn2();updDup()};const _sv2=setView;setView=function(v){_sv2(v);updDup()};
@@ -882,7 +884,7 @@ function frGrid(){const L=FRV.tab=='R'?FRV.R:FRV.W,q=nrm(FRV.q||''),g=$('frG');i
 g.innerHTML=S.length?S.map(r=>{const i=L.indexOf(r);let t='';if(FRV.mine){if(FRV.tab=='R'&&FRV.wanted(r))t='<span class="ftag">♥ On your wantlist</span>';else if(FRV.mine(r))t='<span class="ftag" style="opacity:.75">✓ You have it</span>'}return `<div class="fc" onclick="frRec(${i})">${r.cover&&r.cover!='none'?`<img src="${clean(r.cover)}" loading="lazy">`:'<span class="ph"></span>'}<b>${clean(bandName(r))}</b>${clean(r.title)}${r.year?' · '+r.year:''}<br>${t}</div>`}).join(''):'<p style="opacity:.75;grid-column:1/-1">Nothing here yet.</p>'}
 function frRec(i){const r=(FRV.tab=='R'?FRV.R:FRV.W)[i];if(!r)return;const d=$('frDet'),can=fbUser&&FRV.mine&&!FRV.mine(r)&&!FRV.wanted(r);
 d.innerHTML=`<button class="alt" style="float:right" onclick="$('frDet').style.display='none'">✕</button>${r.cover&&r.cover!='none'?`<img src="${clean(r.cover)}">`:''}<b style="font-size:16px">${clean(bandName(r))}</b><br>${clean(r.title)}<br><small style="opacity:.75">${[r.label,r.year,r.country,r.format].filter(Boolean).map(x=>clean(String(x))).join(' · ')}</small>${r.media?`<br><small>Grade: ${clean(short(r.media))} / ${clean(short(r.sleeve)||'–')}</small>`:''}${r.pl?`<br><small>Played ${r.pl} time${r.pl==1?'':'s'}</small>`:''}<div style="clear:both"></div>${can&&/^\d+$/.test(String(r.id))?`<button class="icg" style="margin-top:10px" onclick="frWant('${r.id}')">♥ Add to my wantlist</button>`:''}`;d.style.display='block'}
-async function frWant(id){$('frDet').style.display='none';const v=view;view='want';try{await addRelease(id,1)}catch(e){msg('Could not add – check your Discogs token in the menu')}view=v;if(v!='want')try{render()}catch(e){}frGrid()}
+async function frWant(id){$('frDet').style.display='none';const v=view;view='want';try{await addRelease(id,1)}catch(e){msg('Could not add – check your internet and try again')}view=v;if(v!='want')try{render()}catch(e){}frGrid()}
 async function frLink(){const m=location.hash.match(/^#([uw])=([a-z0-9._]{3,20})$/i);if(!m)return;history.replaceState(null,'',location.pathname+location.search);frPush();frShow('<h2>Loading…</h2>');
 try{await fbLoad();await fbAuthWait;const s=await FB.F.getDoc(FB.F.doc(FB.db,'usernames',m[2].toLowerCase()));if(!s.exists())return frShow('<h2>Not found</h2><p>No collection with the name @'+clean(m[2])+'.</p>'+frJoin());frView(s.data().uid,m[1].toLowerCase()=='w'?'W':'R')}catch(e){frShow('<h2>Can\'t open</h2><p>Check your internet and try the link again.</p>')}}
 frLink();addEventListener('hashchange',frLink);
@@ -896,5 +898,14 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 175</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 176</div>');
+// Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
+tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
+(()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
+$('dots').addEventListener('click',()=>setTimeout(tokStat,50));
+const dgCred=u=>`<div class="dgc" style="font:11px Arial;opacity:.7;margin-top:6px"><a href="${u}" target="_blank" rel="noopener" style="color:inherit">Data provided by Discogs</a></div>`;
+const _omD=openModal;openModal=async function(id){const res=await _omD(id),t=$('mTop');if(t&&/^\d{1,9}$/.test(String(id))&&!t.querySelector('.dgc'))t.insertAdjacentHTML('beforeend',dgCred('https://www.discogs.com/release/'+id));return res};
+const _frR=frRec;frRec=function(i){_frR(i);const r=(FRV.tab=='R'?FRV.R:FRV.W)[i],d=$('frDet');if(r&&d&&/^\d{1,9}$/.test(String(r.id))&&!d.querySelector('.dgc'))d.insertAdjacentHTML('beforeend',dgCred('https://www.discogs.com/release/'+r.id))};
+new MutationObserver(()=>{const R=$('results');if(!R.querySelector('.res')||R.querySelector('.dgc'))return;R.insertAdjacentHTML('beforeend',dgCred('https://www.discogs.com/search/?type=release&q='+encodeURIComponent(($('aq')||{}).value||'')))}).observe($('results'),{childList:true});
+$('appV').insertAdjacentHTML('beforebegin','<div style="text-align:center;font:11px Arial;opacity:.55;margin:12px 8px 0">Grooveby uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs.</div>');
 </script>
