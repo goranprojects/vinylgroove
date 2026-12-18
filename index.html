@@ -633,4 +633,8 @@ aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiS
 const _msgA=msg;msg=function(t){_msgA(String(t).replace(/Gemini/g,'AI'))};
 (()=>{const b=$('gkBox').querySelector('b');b.textContent='✨ AI KEY';$('gkey').placeholder='Paste your AI key here'})();
 aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload a photo of record';return}$('aiStat').textContent='✨ Photo received – AI is reading the photo...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})};
+// Part 2ac – My scene hidden behind a button in the menu (like the token and AI key)
+(()=>{const t=$('sceneIn'),h=t.previousElementSibling,d=document.createElement('div');d.id='scBox';d.style.display='none';h.before(d);d.append(h,t);h.style.marginTop='4px';d.insertAdjacentHTML('beforebegin','<button id="scBtn" class="alt" style="width:100%;margin-top:8px" onclick="event.stopPropagation();const b=$(\'scBox\');b.style.display=b.style.display==\'block\'?\'none\':\'block\'"></button>')})();
+function scLbl(){const s=scene();$('scBtn').textContent='🎵 My scene'+(s?': '+s:'')}scLbl();
+const _ssc=setScene;setScene=function(v){_ssc(v);scLbl();$('scBox').style.display='none'};
 </script>
