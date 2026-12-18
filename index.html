@@ -643,4 +643,6 @@ $('theme').before($('scBtn'),$('scBox'));$('scBtn').style.marginTop='0';$('theme
 function xyTodo(){const C=xyChk(),XY=getXY(),s=new Set();recs.forEach(r=>{const k=xyName(r);if(k&&!XY.includes(k)&&!C[k])s.add(k)});return s.size}
 xyBtnShow=function(){const n=scene().toLowerCase()=='ex-yu'&&!xyRun?xyTodo():0,b=$('xyFind');b.style.display=n?'':'none';b.textContent='🔎 Find Ex-YU bands ('+n+' to check)'};
 $('dots').addEventListener('click',()=>xyBtnShow());const _xs=xyScan;xyScan=async function(m,l){await _xs(m,l);xyBtnShow()};xyBtnShow();
+// Part 2af – no Find Ex-YU button: the app looks up all new bands by itself in the background
+xyBtnShow=function(){$('xyFind').style.display='none'};xyBtnShow();const _xs2=xyScan;xyScan=function(m,l){return _xs2(9999,0)};
 </script>
