@@ -403,12 +403,13 @@ function scanStart(){
  let ov=$('scanOv');
  if(!ov){ov=document.createElement('div');ov.id='scanOv';
   ov.style.cssText='position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center';
-  ov.innerHTML='<video id="scanV" playsinline muted style="width:100%;max-height:75vh;object-fit:cover"></video><div style="color:#fff;padding:10px;text-align:center;font-size:16px">Point the camera at the barcode</div><button id="scanX" style="margin:8px;padding:12px 24px;font-size:16px">Cancel</button>';
+  ov.innerHTML='<video id="scanV" playsinline muted style="width:100%;max-height:75vh;object-fit:cover"></video><div style="color:#fff;padding:12px 16px;text-align:center;font-size:16px;line-height:1.4">Point at the <b>barcode</b> – it finds the record by itself.<br>No barcode? Point at the <b>label, cover or back</b> and tap <b>Take photo</b>.</div><div style="display:flex;gap:10px"><button id="scanP" style="padding:14px 22px;font-size:17px">📸 Take photo</button><button id="scanX" class="alt" style="padding:14px 22px;font-size:17px">Cancel</button></div>';
   document.body.appendChild(ov)}
  ov.style.display='flex';
  let stream=null,timer=null,done=false;
  const stop=()=>{done=true;clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());ov.style.display='none'};
  $('scanX').onclick=stop;
+ $('scanP').onclick=()=>{const v=$('scanV');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stop();$('addBox').style.display='block';$('aiStat').textContent='✨ Photo received – AI is reading the photo...';c.toBlob(b=>aiCore(b).catch(e=>{if(e!==0)msg('Could not read the photo – try again')}),'image/jpeg',.9)};
  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}).then(async st=>{
   stream=st;const v=$('scanV');v.srcObject=st;await v.play();
   const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
