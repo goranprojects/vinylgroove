@@ -629,4 +629,8 @@ const best=L.slice(0,1);
 $('results').innerHTML=best.map((x,i)=>resRow(x,i==0)).join('')+(L.length>best.length?`<button class="alt" style="width:100%;margin-top:8px" onclick="aiAll()">Not this one? Show all ${L.length} versions</button>`:'');
 msg('✨ Gemini read: '+seen)};
 aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload a photo of record';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the photo...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})};
+// Part 2ab – say "AI" instead of "Gemini" on screen
+const _msgA=msg;msg=function(t){_msgA(String(t).replace(/Gemini/g,'AI'))};
+(()=>{const b=$('gkBox').querySelector('b');b.textContent='✨ AI KEY';$('gkey').placeholder='Paste your AI key here'})();
+aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload a photo of record';return}$('aiStat').textContent='✨ Photo received – AI is reading the photo...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})};
 </script>
