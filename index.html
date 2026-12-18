@@ -698,3 +698,41 @@ const mnOut=e=>mnOpen()&&!e.target.closest('#settings,#dots');
 addEventListener('mousedown',e=>{if(mnOut(e))e.preventDefault()},true);
 addEventListener('click',e=>{if(mnOut(e)){e.preventDefault();e.stopPropagation();mnClose()}},true);
 </script>
+
+<script>
+// Part 3a – share cards: "Now spinning" picture from a record window, "My collection" picture from Stats
+function cvar(n,d){return (getComputedStyle(document.body).getPropertyValue(n)||'').trim()||d}
+function loadImg(u){return new Promise(ok=>{if(!u||u=='none')return ok(null);const i=new Image(),t=setTimeout(()=>ok(null),8000);i.crossOrigin='anonymous';i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);ok(null)};i.src=u})}
+function fitTxt(x,t,max,font,lines){x.font=font;const w=String(t||'').split(/\s+/),out=[];let l='';for(const s of w){const n=l?l+' '+s:s;if(x.measureText(n).width>max&&l){out.push(l);l=s}else l=n}if(l)out.push(l);if(out.length>lines){out.length=lines;let e=out[lines-1];while(x.measureText(e+'…').width>max&&e.length>1)e=e.slice(0,-1);out[lines-1]=e+'…'}return out}
+function disc(x,cx,cy,r,acc){x.save();x.fillStyle='#0c0c0c';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='rgba(255,255,255,.07)';x.lineWidth=2;for(let k=r*.38;k<r*.97;k+=r*.045){x.beginPath();x.arc(cx,cy,k,0,7);x.stroke()}x.fillStyle=acc;x.beginPath();x.arc(cx,cy,r*.33,0,7);x.fill();x.fillStyle='#0c0c0c';x.beginPath();x.arc(cx,cy,r*.035,0,7);x.fill();x.restore()}
+function brand(x,W,y,wh,acc){x.font='900 54px "Arial Black",Arial,sans-serif';x.textAlign='left';const a='GROOVE',b='BY',wa=x.measureText(a).width,wb=x.measureText(b).width,s=(W-wa-wb)/2;x.fillStyle=wh;x.fillText(a,s,y);x.fillStyle=acc;x.fillText(b,s+wa,y)}
+function cardBase(W,H){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),bk=cvar('--bk','#140a13'),acc=cvar('--gold','#c9a14a');x.fillStyle=bk;x.fillRect(0,0,W,H);const g=x.createRadialGradient(W*.8,0,0,W*.8,0,H*.9);g.addColorStop(0,'rgba(255,255,255,.10)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,W,H);return {c,x,bk,acc,wh:cvar('--wh','#f2e6cf')}}
+async function spinCard(r,want){const W=1080,H=1920,{c,x,acc,wh}=cardBase(W,H),im=await loadImg(r.cover);
+x.textAlign='center';x.fillStyle=acc;x.font='900 46px "Arial Black",Arial,sans-serif';x.fillText(want?'ON MY WANTLIST':'NOW SPINNING',W/2,190);
+const S=820,X=(W-S)/2-60,Y=300;
+if(im){disc(x,X+S*.62,Y+S/2,S*.47,acc);x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=50;x.shadowOffsetY=20;x.fillStyle='#000';x.fillRect(X,Y,S,S);x.restore();const k=Math.max(S/im.width,S/im.height),w=im.width*k,h=im.height*k;x.save();x.beginPath();x.rect(X,Y,S,S);x.clip();x.drawImage(im,X+(S-w)/2,Y+(S-h)/2,w,h);x.restore()}
+else disc(x,W/2,Y+S/2,S*.5,acc);
+x.textAlign='center';let y=Y+S+150;x.fillStyle=wh;for(const l of fitTxt(x,bandName(r),W-140,'900 66px "Arial Black",Arial,sans-serif',2)){x.fillText(l,W/2,y);y+=80}
+x.fillStyle=acc;for(const l of fitTxt(x,r.title,W-140,'700 56px Arial,sans-serif',2)){x.fillText(l,W/2,y);y+=70}
+x.fillStyle=wh;x.globalAlpha=.7;x.font='34px Arial,sans-serif';x.fillText([r.label,r.year||'',r.country,mtype(r)].filter(Boolean).join(' · '),W/2,y+20);x.globalAlpha=1;
+brand(x,W,H-110,wh,acc);return c}
+async function collCard(){const W=1080,H=1920,{c,x,acc,wh}=cardBase(W,H),L=recs.filter(r=>r.cover&&r.cover!='none').slice().sort((a,b)=>(b.added||'').localeCompare(a.added||'')).slice(0,16);
+x.textAlign='center';x.fillStyle=acc;x.font='900 50px "Arial Black",Arial,sans-serif';x.fillText('MY RECORD COLLECTION',W/2,180);
+const n=4,g=16,T=(W-120-g*(n-1))/n,Y0=260,ims=await Promise.all(L.map(r=>loadImg(r.cover)));
+for(let i=0;i<n*n;i++){const cx=60+(i%n)*(T+g),cy=Y0+Math.floor(i/n)*(T+g),im=ims[i];if(im){const k=Math.max(T/im.width,T/im.height),w=im.width*k,h=im.height*k;x.save();x.beginPath();x.rect(cx,cy,T,T);x.clip();x.drawImage(im,cx+(T-w)/2,cy+(T-h)/2,w,h);x.restore()}else{x.fillStyle='rgba(255,255,255,.06)';x.fillRect(cx,cy,T,T);disc(x,cx+T/2,cy+T/2,T*.36,acc)}}
+let y=Y0+n*(T+g)+150;x.fillStyle=wh;x.font='900 150px "Arial Black",Arial,sans-serif';x.fillText(String(recs.length),W/2,y);
+x.font='700 44px Arial,sans-serif';x.fillText(recs.length==1?'RECORD':'RECORDS',W/2,y+70);
+const ar=new Set(recs.map(r=>bandName(r))).size,gs=count(recs.flatMap(r=>r.styles&&r.styles.length?r.styles:(r.genres||[])));
+x.globalAlpha=.75;x.font='38px Arial,sans-serif';x.fillText(ar+' artists'+(gs.length?' · mostly '+gs[0][0]:''),W/2,y+140);x.globalAlpha=1;
+brand(x,W,H-110,wh,acc);return c}
+function cardShow(c,name,text){let o=$('cardOv');if(!o){o=document.createElement('div');o.id='cardOv';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px';o.onclick=e=>{if(e.target==o)o.style.display='none'};document.body.append(o)}
+o.innerHTML='<img id="cardImg" style="max-height:70vh;max-width:92vw;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6)"><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="cardSh" class="icg">📲 Share</button><button id="cardDl" class="alt">⬇ Save picture</button><button id="cardX" class="alt">Close</button></div>';
+o.style.display='flex';$('cardImg').src=c.toDataURL('image/jpeg',.9);$('cardX').onclick=()=>o.style.display='none';
+const file=()=>new Promise(ok=>c.toBlob(b=>ok(new File([b],name+'.jpg',{type:'image/jpeg'})),'image/jpeg',.9));
+$('cardDl').onclick=async()=>{const f=await file(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
+$('cardSh').onclick=async()=>{const f=await file();try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text});else $('cardDl').onclick()}catch(e){}}}
+async function shareRec(){const r=list().find(x=>x.id==cur);if(!r)return;msg('Making your picture…');try{const w=view=='want',c=await spinCard(r,w);cardShow(c,'grooveby-'+(w?'wantlist':'now-spinning'),(w?'On my wantlist: ':'Now spinning: ')+bandName(r)+' – '+r.title+' 🎶 #Grooveby');msg('')}catch(e){msg('Could not make the picture – try again')}}
+async function shareColl(){if(!recs.length)return msg('Add some records first');msg('Making your picture…');try{const c=await collCard();cardShow(c,'grooveby-my-collection','My record collection: '+recs.length+' records 🎶 #Grooveby');msg('')}catch(e){msg('Could not make the picture – try again')}}
+$('xyBtn').parentNode.insertAdjacentHTML('beforeend','<button class="alt" id="shareRecBtn" onclick="shareRec()">📲 Share</button>');
+const _rsC=renderStats;renderStats=function(){_rsC();$('stats').insertAdjacentHTML('afterbegin','<div style="grid-column:1/-1"><button class="grAll" onclick="shareColl()"><span class="ic"><i class="ti ti-share"></i></span>Share my collection</button></div>')};
+</script>
