@@ -686,4 +686,11 @@ new MutationObserver(markOwned).observe($('results'),{childList:true});
 const _arO=addRelease;addRelease=async function(id,toWant){const L=toWant?wants:recs;if(L.some(x=>x.id==id))return msg(toWant?'Already on your wantlist':'Already in your collection');
 if(!toWant){const row=[...$('results').querySelectorAll('.res')].find(r=>resInfo(r).id==String(id)),x=row&&resInfo(row),o=x&&recs.find(r=>sameAlbum(x,r));if(o&&!confirm('You already have '+bandName(o)+' – '+o.title+(o.year?' ('+o.year+(o.country?', '+o.country:'')+')':'')+'.\n\nAdd this version too?'))return}
 const res=await _arO(id,toWant);markOwned();return res};
+// Part 2an – menu: phone back gesture closes the menu (not the app); a tap outside the menu only closes it
+const mnOpen=()=>$('settings').classList.contains('on'),mnClose=()=>{$('settings').classList.remove('on');$('dots').classList.remove('open')};
+new MutationObserver(()=>{const st=history.state&&history.state.vgs;if(mnOpen()&&!st)history.pushState({vgs:1},'');else if(!mnOpen()&&st){vgIgnore=1;history.back()}}).observe($('settings'),{attributes:true,attributeFilter:['class']});
+addEventListener('popstate',()=>{if(mnOpen())mnClose()});
+const mnOut=e=>mnOpen()&&!e.target.closest('#settings,#dots');
+addEventListener('mousedown',e=>{if(mnOut(e))e.preventDefault()},true);
+addEventListener('click',e=>{if(mnOut(e)){e.preventDefault();e.stopPropagation();mnClose()}},true);
 </script>
