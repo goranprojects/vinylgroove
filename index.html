@@ -625,7 +625,7 @@ if(ar){const F=L.filter(x=>nm(x.title||'').includes(ar.split(' ')[0]));if(F.leng
 L.forEach(x=>{x.sc=(a.barcode&&(x.barcode||[]).some(b=>b.replace(/\D/g,'')==a.barcode)?5:0)+(a.catno&&cn(x.catno)==cn(a.catno)?3:0)+(a.year&&String(x.year)==String(a.year)?3:0)+(a.country&&cc(x.country)==cc(a.country)?2:0)+(a.label&&(x.label||[]).some(l=>nm(l).includes(nm(a.label).split(' ')[0]))?1:0)});
 L.sort((p,q)=>q.sc-p.sc);window.AIL=L;
 if(!L.length)return msg('✨ Gemini read: '+seen+' – nothing found on Discogs, edit the search and try again');
-const top=L[0].sc,B=L.filter(x=>x.sc==top),best=B.length<L.length?B:L.slice(0,1);
+const best=L.slice(0,1);
 $('results').innerHTML=best.map((x,i)=>resRow(x,i==0)).join('')+(L.length>best.length?`<button class="alt" style="width:100%;margin-top:8px" onclick="aiAll()">Not this one? Show all ${L.length} versions</button>`:'');
 msg('✨ Gemini read: '+seen)};
 aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload a photo of record';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the photo...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})};
