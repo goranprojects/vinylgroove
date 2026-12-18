@@ -559,4 +559,20 @@ const BARC={plum:'#4a1342',orange:'#111111',green:'#1a4430',paper:'#e4d7bc',sage
 function setBar(){const m=document.querySelector('meta[name=theme-color]'),t=localStorage.theme2||localStorage.theme||'plum';if(m)m.content=BARC[t]||BARC.plum}
 const _stb=setTheme;setTheme=function(t){_stb(t);setBar()};setBar();
 window.TG&&TG.disconnect();
+// Part 2u – own Gemini key (AI test): label photo finds the record
+$('theme').insertAdjacentHTML('beforebegin','<div class="tokhelp"><b>✨ GEMINI KEY (AI) <span id="gkstat"></span></b><small>Your own free key from Google AI Studio, for AI features. It is saved only on this device. <a href="https://aistudio.google.com/apikey" target="_blank">Get yours here</a>: sign in with Google, click <i>Create API key</i>, copy it, paste it below and press Save.</small></div><input id="gkey" placeholder="Paste your Gemini key here" size="14"><button class="alt" onclick="saveGKey()">Save</button>');
+$('addBox').insertAdjacentHTML('afterbegin','<button id="lblBtn" onclick="$(\'lblIn\').click()" style="display:none;width:100%;margin-bottom:8px">📷 Label photo (AI)</button><input type="file" id="lblIn" accept="image/*" hidden onchange="aiLabel(this)">');
+function gkShow(){const k=!!localStorage.gkey;$('lblBtn').style.display=k?'block':'none';$('gkstat').textContent=k?'✓ saved':''}
+function saveGKey(){const v=$('gkey').value.trim();if(v)localStorage.gkey=v;else delete localStorage.gkey;$('gkey').value='';gkShow();msg(v?'Gemini key saved':'Gemini key removed')}
+gkShow();
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.onerror=no;i.src=u})}
+async function aiLabel(inp){const f=inp.files[0];inp.value='';if(!f)return;$('results').innerHTML='';msg('✨ Gemini is reading the label...');
+try{const b=await shrink(f),body={contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b}},{text:'This is a photo of a vinyl record centre label (or its sleeve). Read it and reply only with JSON: {"artist":"","title":"","label":"","catno":"","year":"","country":""}. catno is the catalogue number printed on the label. Use empty strings for anything you cannot read. Do not guess.'}]}],generationConfig:{responseMimeType:'application/json'}};
+let r;for(const m of ['gemini-flash-latest','gemini-flash-lite-latest']){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.gkey},body:JSON.stringify(body)});if(![404,429,500,503].includes(r.status))break}
+if(!r.ok)return msg([400,401,403].includes(r.status)?'Gemini did not accept the key – check it in the menu':'Gemini is busy or over the free limit – try again later ('+r.status+')');
+const j=await r.json(),t=((j.candidates||[])[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').replace(/```(json)?/g,''),a=JSON.parse(t),seen=[a.artist,a.title,a.label,a.catno,a.year,a.country].filter(Boolean).join(' · '),at=[a.artist,a.title].filter(Boolean).join(' ');
+if(!a.catno&&!at)return msg('Gemini could not read the label – try a sharper photo');
+$('sType').value=a.catno?'catno':'q';$('aq').value=a.catno||at;await searchDiscogs();
+if(a.catno&&!$('results').children.length&&at){$('sType').value='q';$('aq').value=at;await searchDiscogs()}
+msg('✨ Gemini read: '+seen+($('results').children.length?'':' – nothing found on Discogs, edit the search and try again'))}catch(e){if(e!==0)msg('Could not read the label – try again')}}
 </script>
