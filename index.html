@@ -645,4 +645,8 @@ xyBtnShow=function(){const n=scene().toLowerCase()=='ex-yu'&&!xyRun?xyTodo():0,b
 $('dots').addEventListener('click',()=>xyBtnShow());const _xs=xyScan;xyScan=async function(m,l){await _xs(m,l);xyBtnShow()};xyBtnShow();
 // Part 2af – no Find Ex-YU button: the app looks up all new bands by itself in the background
 xyBtnShow=function(){$('xyFind').style.display='none'};xyBtnShow();const _xs2=xyScan;xyScan=function(m,l){return _xs2(9999,0)};
+// Part 2ag – Theme in the menu is one button; pressing it shows all themes with the current one ticked
+(()=>{const s=$('theme');s.style.display='none';s.insertAdjacentHTML('beforebegin','<button id="thBtn" class="alt" style="width:100%;margin-top:8px" onclick="event.stopPropagation();thList()">🎨 Theme</button><div id="thBox" style="display:none"></div>')})();
+function thList(){const b=$('thBox');if(b.style.display=='block'){b.style.display='none';return}const cur=localStorage.theme2||localStorage.theme||'plum';b.innerHTML=[...$('theme').options].map(o=>`<button class="alt" style="width:100%;margin-top:4px;text-align:left;${o.value==cur?'font-weight:bold;outline:2px solid var(--gold)':''}" onclick="setTheme('${o.value}')">${o.value==cur?'✓ ':''}${o.textContent.replace(/^🎨\s*Theme:\s*/,'')}</button>`).join('');b.style.display='block'}
+const _sth=setTheme;setTheme=function(t){_sth(t);$('thBox').style.display='none'};
 </script>
