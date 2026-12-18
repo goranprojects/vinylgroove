@@ -639,4 +639,8 @@ function scLbl(){const s=scene();$('scBtn').textContent='🎵 My scene'+(s?': '+
 const _ssc=setScene;setScene=function(v){_ssc(v);scLbl();$('scBox').style.display='none'};
 // Part 2ad – My scene above Theme in the menu
 $('theme').before($('scBtn'),$('scBox'));$('scBtn').style.marginTop='0';$('theme').style.marginTop='8px';
+// Part 2ae – Find Ex-YU bands only shows when there are bands left to check (with the number)
+function xyTodo(){const C=xyChk(),XY=getXY(),s=new Set();recs.forEach(r=>{const k=xyName(r);if(k&&!XY.includes(k)&&!C[k])s.add(k)});return s.size}
+xyBtnShow=function(){const n=scene().toLowerCase()=='ex-yu'&&!xyRun?xyTodo():0,b=$('xyFind');b.style.display=n?'':'none';b.textContent='🔎 Find Ex-YU bands ('+n+' to check)'};
+$('dots').addEventListener('click',()=>xyBtnShow());const _xs=xyScan;xyScan=async function(m,l){await _xs(m,l);xyBtnShow()};xyBtnShow();
 </script>
