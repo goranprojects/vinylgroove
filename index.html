@@ -649,4 +649,7 @@ xyBtnShow=function(){$('xyFind').style.display='none'};xyBtnShow();const _xs2=xy
 (()=>{const s=$('theme');s.style.display='none';s.insertAdjacentHTML('beforebegin','<button id="thBtn" class="alt" style="width:100%;margin-top:8px" onclick="event.stopPropagation();thList()">🎨 Theme</button><div id="thBox" style="display:none"></div>')})();
 function thList(){const b=$('thBox');if(b.style.display=='block'){b.style.display='none';return}const cur=localStorage.theme2||localStorage.theme||'plum';b.innerHTML=[...$('theme').options].map(o=>`<button class="alt" style="width:100%;margin-top:4px;text-align:left;${o.value==cur?'font-weight:bold;outline:2px solid var(--gold)':''}" onclick="setTheme('${o.value}')">${o.value==cur?'✓ ':''}${o.textContent.replace(/^🎨\s*Theme:\s*/,'')}</button>`).join('');b.style.display='block'}
 const _sth=setTheme;setTheme=function(t){_sth(t);$('thBox').style.display='none'};
+// Part 2ah – photo buttons say record / CD / cassette depending on the tab
+function lblTxt(){const n={Vinyl:'record',CD:'CD',Cassette:'cassette'}[$('aType').value]||'record',b=$('lblBtn').children;b[0].textContent='📷 Take a photo of '+n+' (AI)';b[1].textContent='🖼 Upload a photo of '+n+' (AI)'}
+const _sfm=setFmt;setFmt=function(v,b){_sfm(v,b);lblTxt()};lblTxt();$('aType').addEventListener('change',lblTxt);
 </script>
