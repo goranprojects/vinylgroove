@@ -397,9 +397,12 @@ $('stats').innerHTML=big+'<div class="big" id="valBox"><div>…<small>LOADING CO
 +bars('ADDED PER MONTH',byMonth,12);loadValue()}
 fillFilters();render();
 
-/* live barcode scan (Chrome/Android); falls back to the photo button elsewhere */
+/* live barcode scan: Chrome on Android has a built-in barcode reader; iPhone and other browsers load a free reader add-on */
+let bdLoad=null;
+function getBD(){if('BarcodeDetector' in window)return Promise.resolve(true);if(!bdLoad)bdLoad=new Promise(ok=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/polyfill.js';s.onload=()=>ok('BarcodeDetector' in window);s.onerror=()=>{bdLoad=null;ok(false)};document.head.append(s)});return bdLoad}
+setTimeout(()=>{if(localStorage.gkey&&!('BarcodeDetector' in window))getBD().then(k=>{try{k&&BarcodeDetector.getSupportedFormats().catch(()=>{})}catch(e){}})},4000);
 function scanStart(){
- if(!('BarcodeDetector' in window)||!navigator.mediaDevices){$('lblCam').click();return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lblCam').click();return}
  let ov=$('scanOv');
  if(!ov){ov=document.createElement('div');ov.id='scanOv';
   ov.style.cssText='position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center';
@@ -411,8 +414,9 @@ function scanStart(){
  $('scanX').onclick=stop;
  $('scanP').onclick=()=>{const v=$('scanV');if(!v.videoWidth)return;let c;try{const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height)}catch(e){stop();return msg('Could not take the photo – try 🖼 Gallery')}stop();$('addBox').style.display='block';$('aiStat').textContent='✨ Photo received – AI is reading the photo...';c.toBlob(b=>{if(!b)return msg('Could not take the photo – try again');aiCore(b).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})},'image/jpeg',.85)};
  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(async st=>{
-  stream=st;const v=$('scanV');v.srcObject=st;await v.play();
-  const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+  if(done){st.getTracks().forEach(t=>t.stop());return}
+  stream=st;const v=$('scanV');v.srcObject=st;try{await v.play()}catch(e){}
+  let det;try{if(!(await getBD())||done)return;det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']})}catch(e){return}
   timer=setInterval(async()=>{if(done||busy)return;busy=true;try{const r=await det.detect(v);if(r.length&&!done){const code=r[0].rawValue;stop();
     $('sType').value='barcode';$('aq').value=code;$('addBox').style.display='block';searchDiscogs()}}catch(e){}busy=false},300);
  }).catch(()=>{stop();$('lblCam').click()});
