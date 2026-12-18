@@ -740,4 +740,52 @@ function shareColl(){if(!recs.length)return msg('Add some records first');shareN
 const _omC=openModal;openModal=async function(id){const res=await _omC(id),r=list().find(x=>x.id==id);if(r)setTimeout(()=>prep(...recArgs(r)),300);return res};
 $('xyBtn').parentNode.insertAdjacentHTML('beforeend','<button class="alt" id="shareRecBtn" onclick="shareRec()">📲 Share</button>');
 const _rsC=renderStats;renderStats=function(){_rsC();$('stats').insertAdjacentHTML('afterbegin','<div style="grid-column:1/-1"><button class="grAll" onclick="shareColl()"><span class="ic"><i class="ti ti-share"></i></span>Share my collection</button></div>');if(recs.length)setTimeout(()=>prep(...collArgs()),500)};
+// Part 3b – account: sign in with Google or email; collection and wantlist saved online and kept the same on every device
+const FBU='https://www.gstatic.com/firebasejs/13.5.1/',FBC={apiKey:'AIzaSyDosgvOVEcr3I_Rhy-qJO2xwFbym3sdJW0',authDomain:'grooveby.firebaseapp.com',projectId:'grooveby',storageBucket:'grooveby.firebasestorage.app',messagingSenderId:'538248693535',appId:'1:538248693535:web:25ed93535d8dc1f679122a'};
+let FB=null,fbLoading=null,fbUser=null,fbUnsub=[],fbReady=false,fbFirst={},fbPushT=null,fbBusy=false,fbAgain=false,fbState='';
+let fbSeen=(()=>{try{return JSON.parse(localStorage.fbSeen||'')}catch(e){return null}})()||{uid:'',recs:{},wants:{}};
+function fbLoad(){if(FB)return Promise.resolve(FB);if(!fbLoading)fbLoading=Promise.all(['app','auth','firestore'].map(n=>import(FBU+'firebase-'+n+'.js'))).then(([a,A,F])=>{const app=a.initializeApp(FBC);FB={A,F,auth:A.getAuth(app),db:F.getFirestore(app)};A.onAuthStateChanged(FB.auth,fbAuth);return FB}).catch(e=>{fbLoading=null;throw e});return fbLoading}
+function fh(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+'.'+s.length}
+function fbL(k){return k=='recs'?recs:wants}
+function fbSaveSeen(){try{localStorage.fbSeen=JSON.stringify(fbSeen)}catch(e){}}
+function fbRef(k,id){return FB.F.doc(FB.db,'users',fbUser.uid,k,String(id).replace(/\//g,'_'))}
+function fbStat(s){fbState=s;const e=$('fbStat');if(e)e.textContent={ok:'✓ Everything is saved online',saving:'Saving online…',wait:'No internet – it will be saved online when you are back',err:'Could not save online – will try again',load:'Getting your collection…'}[s]||''}
+function fbRefresh(){try{save0()}catch(e){}try{fillFilters();view=='stats'?renderStats():render();onThisDay()}catch(e){}}
+const save0=save;save=function(){save0.apply(this,arguments);fbQueue()};
+function fbQueue(){if(!fbUser||!fbReady)return;clearTimeout(fbPushT);fbStat(navigator.onLine?'saving':'wait');fbPushT=setTimeout(fbPush,1500)}
+async function fbPush(){if(!fbUser||!fbReady)return;if(fbBusy){fbAgain=true;return}fbBusy=true;const uid=fbUser.uid;try{const ops=[];
+for(const k of ['recs','wants']){const S=fbSeen[k],ids=new Set();for(const r of fbL(k)){const id=String(r.id);ids.add(id);const d=JSON.stringify(r),h=fh(d);if(S[id]!==h)ops.push([k,id,{id,d,upd:Date.now()},h])}for(const id in S)if(!ids.has(id))ops.push([k,id,{id,del:true,upd:Date.now()},null])}
+for(let i=0;i<ops.length;i+=400){const part=ops.slice(i,i+400),b=FB.F.writeBatch(FB.db);part.forEach(([k,id,x])=>b.set(fbRef(k,id),x));await b.commit();if(!fbUser||fbUser.uid!=uid)break;part.forEach(([k,id,,h])=>{if(h)fbSeen[k][id]=h;else delete fbSeen[k][id]});fbSaveSeen()}
+fbStat('ok')}catch(e){fbStat(navigator.onLine?'err':'wait');setTimeout(fbQueue,15000)}fbBusy=false;if(fbAgain){fbAgain=false;fbPush()}}
+addEventListener('online',()=>fbQueue());
+function fbMerge(k,docs){const L=fbL(k),S=fbSeen[k],R={};docs.forEach(d=>{const x=d.data();R[String(x.id!=null?x.id:d.id)]=x});
+const ids=new Set([...L.map(r=>String(r.id)),...Object.keys(R)]);
+for(const id of ids){const i=L.findIndex(r=>String(r.id)==id),loc=i>=0?L[i]:null,rem=R[id],seen=S[id],lh=loc?fh(JSON.stringify(loc)):null;
+ if(rem&&!rem.del){const rh=fh(rem.d);if(!loc){if(!(seen&&seen==rh)){try{L.push(JSON.parse(rem.d));S[id]=rh}catch(e){}}}else if(lh==rh)S[id]=rh;else if(!(seen&&lh!=seen&&rh==seen)){try{L[i]=seen?JSON.parse(rem.d):fbMix(JSON.parse(rem.d),loc);S[id]=rh}catch(e){}}}
+ else if(rem&&rem.del){if(loc){const keep=seen?lh!=seen:(loc.added||'')>new Date(rem.upd||0).toISOString();if(!keep)L.splice(i,1)}delete S[id]}
+ else if(seen)delete S[id]}}
+function fbMix(r,l){['notes','story','media','sleeve','where','lent','about','cover'].forEach(k=>{if((!r[k]||r[k]=='none')&&l[k])r[k]=l[k]});const p=new Set([...(r.plays||[]),...(l.plays||[])]);r.plays=[...p].sort();return r}
+function fbChange(k,x){const id=String(x.id),L=fbL(k),i=L.findIndex(r=>String(r.id)==id);if(x.del){delete fbSeen[k][id];if(i>=0){L.splice(i,1);return 1}return 0}
+const h=fh(x.d);if(fbSeen[k][id]==h)return 0;try{const r=JSON.parse(x.d);if(i>=0)L[i]=r;else L.push(r);fbSeen[k][id]=h;return 1}catch(e){return 0}}
+function fbListen(){fbStop();fbReady=false;fbFirst={};fbStat('load');const uid=fbUser.uid;
+for(const k of ['recs','wants'])fbUnsub.push(FB.F.onSnapshot(FB.F.collection(FB.db,'users',uid,k),snap=>{if(!fbUser||fbUser.uid!=uid)return;
+ if(!fbFirst[k]){fbFirst[k]=1;fbMerge(k,snap.docs);fbSaveSeen();fbRefresh();if(fbFirst.recs&&fbFirst.wants&&!fbReady){fbReady=true;fbPush();if(!localStorage.fbDone){localStorage.fbDone=1;msg('✓ Your collection is now saved online')}}return}
+ let n=0;snap.docChanges().forEach(c=>{if(c.type!='removed'&&!c.doc.metadata.hasPendingWrites)n+=fbChange(k,c.doc.data())});if(n){fbSaveSeen();fbRefresh()}},e=>fbStat('err')))}
+function fbStop(){fbUnsub.forEach(u=>{try{u()}catch(e){}});fbUnsub=[]}
+function fbAuth(u){fbUser=u||null;if(u){localStorage.fbUid=u.uid;if(fbSeen.uid!=u.uid){fbSeen={uid:u.uid,recs:{},wants:{}};fbSaveSeen()}
+ FB.F.setDoc(FB.F.doc(FB.db,'users',u.uid),{name:u.displayName||(u.email||'').split('@')[0],upd:Date.now()},{merge:true}).catch(()=>{});fbListen()}
+ else{fbStop();fbReady=false;delete localStorage.fbUid}acDraw()}
+if(localStorage.fbUid)setTimeout(()=>fbLoad().catch(()=>{}),800);
+// account box in the menu
+$('settings').insertAdjacentHTML('afterbegin','<button id="acBtn" class="alt" style="width:100%" onclick="event.stopPropagation();acToggle()"></button><div id="acBox" style="display:none" onclick="event.stopPropagation()"></div>');
+function acToggle(){const b=$('acBox'),o=b.style.display!='block';b.style.display=o?'block':'none';if(o){acDraw();fbLoad().catch(()=>acMsg('Can\'t connect – check your internet'))}}
+function acMsg(t){const e=$('acMsg');if(e)e.textContent=t}
+function acDraw(){$('acBtn').textContent=fbUser?'☁ Account ✓':'☁ Account – sign in';const b=$('acBox');if(!b||b.style.display!='block')return;
+if(fbUser){b.innerHTML=`<div class="tokhelp"><b>☁ ACCOUNT</b><small>Signed in as ${clean(fbUser.displayName||'')} ${fbUser.email?'('+clean(fbUser.email)+')':''}</small></div><div id="fbStat" style="font:13px Arial;margin:6px 0;color:var(--gold)"></div><button class="alt" onclick="acOut()">Sign out</button><div id="acMsg" style="font:12px Arial;margin-top:4px"></div>`;fbStat(fbState||'ok');return}
+b.innerHTML=`<div class="tokhelp"><b>☁ ACCOUNT</b><small>Sign in to keep your collection safe online and see it on your phone and laptop. Your records also stay on this device.</small></div><button class="icg" style="margin-top:6px" onclick="acGoogle()">Continue with Google</button><button class="alt" style="margin-top:6px" onclick="$('acEm').style.display='block'">Use email instead</button><div id="acEm" style="display:none;margin-top:6px"><input id="acE" type="email" placeholder="Email" style="width:100%" autocomplete="email"><input id="acP" type="password" placeholder="Password (6+ characters)" style="width:100%;margin-top:6px" autocomplete="current-password"><button class="alt" style="margin-top:6px" onclick="acEmail('in')">Sign in</button><button class="alt" style="margin-top:6px" onclick="acEmail('new')">Create account</button><button class="alt" style="margin-top:6px" onclick="acEmail('reset')">Forgot password?</button></div><div id="acMsg" style="font:12px Arial;margin-top:6px"></div>`}
+function acErr(e){const c=(e&&e.code)||'';return {'auth/invalid-credential':'Wrong email or password','auth/wrong-password':'Wrong email or password','auth/user-not-found':'No account with that email – tap Create account','auth/invalid-email':'That email doesn\'t look right','auth/email-already-in-use':'That email already has an account – tap Sign in','auth/weak-password':'Password needs at least 6 characters','auth/missing-password':'Type a password','auth/network-request-failed':'No internet – try again','auth/too-many-requests':'Too many tries – wait a few minutes','auth/unauthorized-domain':'This web address isn\'t allowed yet in Firebase (Authorized domains)'}[c]||'Something went wrong – try again'}
+async function acGoogle(){acMsg('');if(!FB){acMsg('One moment…');try{await fbLoad()}catch(e){return acMsg('Can\'t connect – check your internet')}}const A=FB.A,p=new A.GoogleAuthProvider();try{await A.signInWithPopup(FB.auth,p)}catch(e){if(/popup-blocked|operation-not-supported|cancelled-popup-request/.test(e.code||'')){try{await A.signInWithRedirect(FB.auth,p)}catch(e2){acMsg(acErr(e2))}}else if(!/popup-closed-by-user/.test(e.code||''))acMsg(acErr(e))}}
+async function acEmail(m){const em=$('acE').value.trim(),pw=$('acP').value;try{await fbLoad()}catch(e){return acMsg('Can\'t connect – check your internet')}const A=FB.A;try{if(m=='reset'){if(!em)return acMsg('Type your email first');await A.sendPasswordResetEmail(FB.auth,em);acMsg('Check your email for a link to set a new password')}else if(m=='new')await A.createUserWithEmailAndPassword(FB.auth,em,pw);else await A.signInWithEmailAndPassword(FB.auth,em,pw)}catch(e){acMsg(acErr(e))}}
+async function acOut(){if(!FB)return;await fbPush().catch(()=>{});await FB.A.signOut(FB.auth);msg('Signed out – your records are still on this device')}
+acDraw();
 </script>
