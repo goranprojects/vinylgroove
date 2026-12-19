@@ -285,7 +285,7 @@ function getXY(){try{return JSON.parse(localStorage.exyu||'[]')}catch(e){return[
 function xyName(r){return(r.artist||'').replace(/\s*\(\d+\)/g,'').replace(/\*/g,'').trim().toLowerCase()}
 function isXY(r){return getXY().includes(xyName(r))}
 function showXY(r){const b=$('xyBtn'),on=isXY(r);b.textContent=on?'★ EX-YU BAND ✓':'☆ MARK AS EX-YU BAND';b.className=on?'g':'alt'}
-function toggleXY(){const r=list().find(x=>x.id==cur),n=xyName(r);let XY=getXY();XY=isXY(r)?XY.filter(x=>x!=n):XY.concat(n);localStorage.exyu=JSON.stringify(XY);showXY(r);fillFilters();render();msg(isXY(r)?'All '+r.artist+' records are now ex-YU':'Ex-YU mark removed')}
+function toggleXY(){}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('modal').style.display=='flex')saveModal();$('settings').classList.remove('on');$('dots').classList.remove('open')}});
 function toggleSet(){const s=$('settings');if(view=='stats')setView('col');s.classList.toggle('on');$('dots').classList.toggle('open',s.classList.contains('on'));s.style.top=($('dots').getBoundingClientRect().bottom+scrollY+6)+'px'}
 document.addEventListener('click',e=>{if(!e.target.closest('#settings,#dots')){$('settings').classList.remove('on');$('dots').classList.remove('open')}});
@@ -594,16 +594,8 @@ $('addBox').insertAdjacentHTML('afterbegin','<style>.icg{background:var(--gold)!
 function gkShow(){const k=!!localStorage.gkey;$('lblBtn').style.display=k?'flex':'none';$('gkstat').textContent=k?'✓ saved':''}
 function saveGKey(){const v=$('gkey').value.trim();if(v)localStorage.gkey=v;else delete localStorage.gkey;$('gkey').value='';gkShow();msg(v?'Gemini key saved':'Gemini key removed')}
 gkShow();
-function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.onerror=no;i.src=u})}
-async function aiLabel(inp){const f=inp.files[0];inp.value='';if(!f)return;$('results').innerHTML='';msg('✨ Gemini is reading the label...');
-try{const b=await shrink(f),body={contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b}},{text:'This is a photo of a vinyl record centre label (or its sleeve). Read it and reply only with JSON: {"artist":"","title":"","label":"","catno":"","year":"","country":""}. catno is the catalogue number printed on the label. Use empty strings for anything you cannot read. Do not guess.'}]}],generationConfig:{responseMimeType:'application/json'}};
-let r;for(const m of ['gemini-flash-latest','gemini-flash-lite-latest']){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.gkey},body:JSON.stringify(body)});if(![404,429,500,503].includes(r.status))break}
-if(!r.ok)return msg([400,401,403].includes(r.status)?'Gemini did not accept the key – check it in the menu':'Gemini is busy or over the free limit – try again later ('+r.status+')');
-const j=await r.json(),t=((j.candidates||[])[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').replace(/```(json)?/g,''),a=JSON.parse(t),seen=[a.artist,a.title,a.label,a.catno,a.year,a.country].filter(Boolean).join(' · '),at=[a.artist,a.title].filter(Boolean).join(' ');
-if(!a.catno&&!at)return msg('Gemini could not read the label – try a sharper photo');
-$('sType').value=a.catno?'catno':'q';$('aq').value=a.catno||at;await searchDiscogs();
-if(a.catno&&!$('results').children.length&&at){$('sType').value='q';$('aq').value=at;await searchDiscogs()}
-msg('✨ Gemini read: '+seen+($('results').children.length?'':' – nothing found on Discogs, edit the search and try again'))}catch(e){if(e!==0)msg('Could not read the label – try again')}}
+function shrink(f){}
+async function aiLabel(inp){}
 // Part 2w – Discogs token hidden behind a button in the menu (open by itself when no token yet)
 (()=>{const t=$('token'),h=t.previousElementSibling,s=t.nextElementSibling,st=$('tokstat'),d=document.createElement('div');d.id='dtBox';d.style.display=localStorage.dtoken?'none':'block';h.before(d);d.append(h,t,s);d.insertAdjacentHTML('beforebegin','<button class="alt" style="width:100%" onclick="event.stopPropagation();const b=$(\'dtBox\');b.style.display=b.style.display==\'block\'?\'none\':\'block\'">🔑 Discogs token </button>');d.previousElementSibling.append(st)})();
 // Part 2x – label photo: message right under the buttons, lighter photo handling for big phone camera pictures
@@ -611,7 +603,7 @@ $('lblBtn').insertAdjacentHTML('afterend','<div id="aiStat" style="font-size:13p
 const _msgX=msg;msg=function(t){_msgX(t);const a=$('aiStat');if(a&&$('lblBtn').style.display!='none'&&$('addBox').style.display=='block')a.textContent=t};
 shrink=async function(f){try{const b=await createImageBitmap(f,{resizeWidth:1280,resizeQuality:'medium'}),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);b.close&&b.close();return c.toDataURL('image/jpeg',.85).split(',')[1]}catch(e){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.onerror=no;i.src=u})}};
 ['lblCam','lblIn'].forEach(id=>$(id).addEventListener('click',()=>{$('aiStat').textContent='📷 Waiting for the photo...'}));
-const _ail=aiLabel;aiLabel=function(inp){if(!inp.files||!inp.files[0]){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload label photo';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the label...';return _ail(inp)};
+
 // Part 2y – label photo shows only the version that matches the label (best match), with a button to see all versions
 function resRow(x,best){return `<div class="res"><img src="${x.thumb}"><div style="flex:1">${best?'<b style="color:var(--gold)">✓ Best match</b><br>':''}${x.title} (${x.year||'?'}) ${x.country||''}<br><small style="opacity:.75">${(x.label||[])[0]||''} · ${x.catno||''}</small></div><button onclick="addRelease(${x.id},0)">Add</button><button class="alt" onclick="addRelease(${x.id},1)">Want</button></div>`}
 function aiAll(){const L=window.AIL||[];$('results').innerHTML=L.map(x=>resRow(x,0)).join('')}
@@ -634,7 +626,7 @@ if(!L.length)return msg('✨ Gemini read: '+seen+' – nothing found on Discogs,
 const top=L[0].sc,B=L.filter(x=>x.sc==top),best=B.length<L.length?B:L.slice(0,1);
 $('results').innerHTML=best.map((x,i)=>resRow(x,i==0)).join('')+(L.length>best.length?`<button class="alt" style="width:100%;margin-top:8px" onclick="aiAll()">Not this one? Show all ${L.length} versions</button>`:'');
 msg('✨ Gemini read: '+seen)}
-aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload label photo';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the label...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the label – try again')})};
+
 // Part 2z – AI reads the label OR the back/front of the sleeve (catalogue no., barcode, year, country); buttons renamed
 $('lblBtn').children[0].textContent='📷 Scan a record, CD or cassette (AI)';
 aiCore=async function(f){$('results').innerHTML='';
@@ -657,7 +649,7 @@ if(!L.length)return msg('✨ Gemini read: '+seen+' – nothing found on Discogs,
 const best=L.slice(0,1);
 $('results').innerHTML=best.map((x,i)=>resRow(x,i==0)).join('')+(L.length>best.length?`<button class="alt" style="width:100%;margin-top:8px" onclick="aiAll()">Not this one? Show all ${L.length} versions</button>`:'');
 msg('✨ Gemini read: '+seen)};
-aiLabel=function(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f){$('aiStat').textContent='No photo came back from the camera – try 🖼 Upload a photo of record';return}$('aiStat').textContent='✨ Photo received – Gemini is reading the photo...';return aiCore(f).catch(e=>{if(e!==0)msg('Could not read the photo – try again')})};
+
 // Part 2ab – say "AI" instead of "Gemini" on screen
 const _msgA=msg;msg=function(t){_msgA(String(t).replace(/Gemini/g,'AI'))};
 (()=>{const b=$('gkBox').querySelector('b');b.textContent='✨ AI KEY';$('gkey').placeholder='Paste your AI key here'})();
@@ -668,10 +660,6 @@ function scLbl(){const s=scene();$('scBtn').textContent='🎵 My scene'+(s?': '+
 const _ssc=setScene;setScene=function(v){_ssc(v);scLbl();$('scBox').style.display='none'};
 // Part 2ad – My scene above Theme in the menu
 $('theme').before($('scBtn'),$('scBox'));$('scBtn').style.marginTop='0';$('theme').style.marginTop='8px';
-// Part 2ae – Find Ex-YU bands only shows when there are bands left to check (with the number)
-function xyTodo(){const C=xyChk(),XY=getXY(),s=new Set();recs.forEach(r=>{const k=xyName(r);if(k&&!XY.includes(k)&&!C[k])s.add(k)});return s.size}
-xyBtnShow=function(){const n=scene().toLowerCase()=='ex-yu'&&!xyRun?xyTodo():0,b=$('xyFind');b.style.display=n?'':'none';b.textContent='🔎 Find Ex-YU bands ('+n+' to check)'};
-$('dots').addEventListener('click',()=>xyBtnShow());const _xs=xyScan;xyScan=async function(m,l){await _xs(m,l);xyBtnShow()};xyBtnShow();
 // Part 2af – no Find Ex-YU button: the app looks up all new bands by itself in the background
 xyBtnShow=function(){$('xyFind').style.display='none'};xyBtnShow();const _xs2=xyScan;xyScan=function(m,l){return _xs2(9999,0)};
 // Part 2ag – Theme in the menu is one button; pressing it shows all themes with the current one ticked
@@ -832,7 +820,7 @@ if(!n&&!old){acDraw();return pfMsg(nn?'✓ Name saved. Now pick a username so fr
 pfMsg('Saving…');const slow=setTimeout(()=>pfMsg('Still saving… the online database is not answering. Check your internet.'),10000);try{await FB.F.setDoc(FB.F.doc(FB.db,'usernames',n),{uid:fbUser.uid})}catch(e){const pd=/permission/.test(e.code||'');let mine=false,taken=false;if(pd)try{const s=await FB.F.getDoc(FB.F.doc(FB.db,'usernames',n));mine=s.exists()&&s.data().uid==fbUser.uid;taken=s.exists()&&!mine}catch(x){}if(!mine){clearTimeout(slow);return pfMsg(taken?'@'+n+' is already used by another account. Try another, e.g. '+n.slice(0,14)+'.vinyl':'Could not save ('+(e.code||e.message)+')'+(pd?' – check the database rules are published':''))}}clearTimeout(slow);
 if(old)FB.F.deleteDoc(FB.F.doc(FB.db,'usernames',old)).catch(()=>{});await pfSet({username:n}).catch(()=>{});acDraw();pfMsg('✓ Saved – friends can find you as @'+n)}
 async function pfVis(v){if(v!='private'&&!(fbProf||{}).username){$('pfBox').style.display='block';acDraw();pfMsg('First type a username in the second box (not your name) and tap Save. Then choose who can see it.');const u=$('pfU');if(u){u.scrollIntoView({block:'center'});u.focus()}return}const old=(fbProf||{}).vis;const w=pfSet({vis:v});acDraw();w.then(()=>shQueue()).catch(e=>{pfSet({vis:old||'private'}).catch(()=>{});acDraw();const m=$('vsMsg');if(m)m.textContent='Could not save ('+(e.code||e.message)+')'});msg(v=='private'?'Your collection and wantlist are private':v=='friends'?'People you follow can now see your collection and wantlist':'Anyone with your link can now see your collection and wantlist')}
-async function shareLink(t){const u=(fbProf||{}).username;if(!u)return;const w=t=='W',url=location.origin+location.pathname+(w?'#w=':'#u=')+u;try{if(navigator.share){await navigator.share({title:w?'My record wantlist':'My record collection',text:w?'Here are the records I\'m looking for on Grooveby 🎁':'Have a look at my record collection on Grooveby 🎶',url});return}}catch(e){if(e.name=='AbortError')return}try{await navigator.clipboard.writeText(url);msg('Link copied – paste it to a friend')}catch(e){prompt('Copy this link:',url)}}
+async function shareLink(t){}
 async function acDelete(){if(!fbUser||!confirm('Delete your Grooveby account and everything saved online?\n\nYour records stay on this device.'))return;if(!confirm('Are you sure? This cannot be undone.'))return;const uid=fbUser.uid,F=FB.F;fbStop();fbReady=false;msg('Deleting your online data…');
 try{for(const c of ['recs','wants','shelf','shelfw','events','followers','following']){const s=await F.getDocs(F.collection(FB.db,'users',uid,c));if(c=='following')await Promise.all(s.docs.map(d=>F.deleteDoc(F.doc(FB.db,'users',d.id,'followers',uid)).catch(()=>{})));for(let i=0;i<s.docs.length;i+=400){const b=F.writeBatch(FB.db);s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}}
  if((fbProf||{}).username)await F.deleteDoc(F.doc(FB.db,'usernames',fbProf.username)).catch(()=>{});await F.deleteDoc(F.doc(FB.db,'users',uid));
@@ -881,8 +869,7 @@ if(fbUser&&!me){const A=new Set(recs.map(r=>nrm(bandName(r)))),B=new Set(R.map(r
 h+=`<div style="display:flex;gap:8px;margin-top:14px"><button id="ftR" onclick="frTab('R')">Collection</button><button id="ftW" class="alt" onclick="frTab('W')">Wantlist</button></div><input id="frS" placeholder="Search artist / title" style="width:100%;margin-top:10px" oninput="FRV.q=this.value;frGrid()"><div id="frG" class="fgrid"></div>`+(fbUser?'':frJoin());frShow(h);frTab(FRV.tab)}
 function frJoin(){return fbUser?'':'<div class="fbox" style="margin-top:24px">🎶 <b>Grooveby</b> keeps your own record, CD and cassette collection on your phone – free to try.<br><button class="icg" style="margin-top:8px" onclick="frClose()">Start my own collection</button></div>'}
 function frTab(t){FRV.tab=t;$('ftR').className=t=='R'?'':'alt';$('ftW').className=t=='W'?'':'alt';frGrid()}
-function frGrid(){const L=FRV.tab=='R'?FRV.R:FRV.W,q=nrm(FRV.q||''),g=$('frG');if(!g)return;const S=L.filter(r=>!q||nrm(bandName(r)+' '+r.title).includes(q));
-g.innerHTML=S.length?S.map(r=>{const i=L.indexOf(r);let t='';if(FRV.mine){if(FRV.tab=='R'&&FRV.wanted(r))t='<span class="ftag">♥ On your wantlist</span>';else if(FRV.mine(r))t='<span class="ftag" style="opacity:.75">✓ You have it</span>'}return `<div class="fc" onclick="frRec(${i})">${r.cover&&r.cover!='none'?`<img src="${clean(r.cover)}" loading="lazy">`:'<span class="ph"></span>'}<b>${clean(bandName(r))}</b>${clean(r.title)}${r.year?' · '+r.year:''}<br>${t}</div>`}).join(''):'<p style="opacity:.75;grid-column:1/-1">Nothing here yet.</p>'}
+function frGrid(){}
 function frRec(i){const r=(FRV.tab=='R'?FRV.R:FRV.W)[i];if(!r)return;const d=$('frDet'),can=fbUser&&FRV.mine&&!FRV.mine(r)&&!FRV.wanted(r);
 d.innerHTML=`<button class="alt" style="float:right" onclick="$('frDet').style.display='none'">✕</button>${r.cover&&r.cover!='none'?`<img src="${clean(r.cover)}">`:''}<b style="font-size:16px">${clean(bandName(r))}</b><br>${clean(r.title)}<br><small style="opacity:.75">${[r.label,r.year,r.country,r.format].filter(Boolean).map(x=>clean(String(x))).join(' · ')}</small>${r.media?`<br><small>Grade: ${clean(short(r.media))} / ${clean(short(r.sleeve)||'–')}</small>`:''}${r.pl?`<br><small>Played ${r.pl} time${r.pl==1?'':'s'}</small>`:''}<div style="clear:both"></div>${can&&/^\d+$/.test(String(r.id))?`<button class="icg" style="margin-top:10px" onclick="frWant('${r.id}')">♥ Add to my wantlist</button>`:''}`;d.style.display='block'}
 async function frWant(id){$('frDet').style.display='none';const v=view;view='want';try{await addRelease(id,1)}catch(e){msg('Could not add – check your internet and try again')}view=v;if(v!='want')try{render()}catch(e){}frGrid()}
@@ -899,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 229</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 230</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1039,12 +1026,10 @@ b.onclick=e=>{e.stopPropagation();if(x.style.display=='block'&&!x.dataset.busy){
   ()=>{delete x.dataset.busy;show('Grooveby isn’t allowed to see your location, so Google Maps will guess where you are. To fix it, allow location for this site in your browser’s settings.',fb)},{timeout:12000,maximumAge:600000})}})();
 // Part 3o – simpler for beginners: a welcome screen on the very first open, friendly start cards when a list is empty, and Groove Talk, Record of the day, Stats and Groove Rewind appear once there are 3 records
 document.head.insertAdjacentHTML('beforeend','<style>body.few #otd,body.few #rotd,body.few #tstats,body.few #grBtn,body.none #spinBtn{display:none!important}.stCard{grid-column:1/-1;margin:18px;padding:22px 18px;border:2px dashed var(--gold);border-radius:16px;text-align:center;font-family:Arial,sans-serif;color:var(--wh)}.stCard svg{width:110px;height:110px}.stCard h2{font-family:"Arial Black",sans-serif;color:var(--gold);margin:6px 0 8px;font-size:20px;letter-spacing:1px}.stCard p{margin:0 0 16px;opacity:.85;line-height:1.45;font-size:15px}.stCard .icg{width:100%;padding:15px;font-size:16px;margin:0 0 8px}.lnk{display:block;width:100%;background:none!important;border:0!important;color:var(--wh)!important;opacity:.8;text-decoration:underline;font:14px Arial,sans-serif!important;padding:8px!important;text-transform:none!important;letter-spacing:0!important}#welc{position:fixed;inset:0;z-index:9500;background:var(--bk);color:var(--wh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:Arial,sans-serif;text-align:center}#welc .wSkip{position:absolute;top:14px;right:14px;width:auto;padding:8px 14px}#welc .wS{max-width:420px;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}#welc svg{width:170px;height:170px;margin-bottom:10px}#welc h2{font-family:"Arial Black",sans-serif;color:var(--gold);font-size:24px;margin:0 0 12px;letter-spacing:1px}#welc p{font-size:17px;line-height:1.5;opacity:.9;margin:0 0 26px}#welc .wDots{display:flex;gap:8px;justify-content:center;margin-bottom:22px}#welc .wDots i{width:9px;height:9px;border-radius:50%;background:var(--wh);opacity:.3}#welc .wDots i.on{opacity:1;background:var(--gold)}#welc .icg{width:100%;max-width:420px;padding:16px;font-size:17px}</style>');
-const BG_ART=[`<svg viewBox="0 0 120 120"><circle cx="78" cy="58" r="38" style="fill:#0d0d0d;stroke:#555;stroke-width:1.5"/><circle cx="78" cy="58" r="30" style="fill:none;stroke:#2c2c2c;stroke-width:2"/><circle cx="78" cy="58" r="22" style="fill:none;stroke:#2c2c2c;stroke-width:2"/><circle cx="78" cy="58" r="12" style="fill:var(--gold)"/><circle cx="78" cy="58" r="2.5" style="fill:#0d0d0d"/><rect x="10" y="18" width="62" height="80" rx="4" style="fill:var(--pink)"/><rect x="10" y="74" width="62" height="5" style="fill:var(--gold)"/><rect x="10" y="83" width="62" height="5" style="fill:var(--gold);opacity:.6"/></svg>`,
-`<svg viewBox="0 0 120 120"><rect x="32" y="8" width="56" height="104" rx="10" style="fill:none;stroke:var(--wh);stroke-width:4"/><g style="fill:var(--wh)"><rect x="44" y="40" width="3" height="34"/><rect x="50" y="40" width="5" height="34"/><rect x="58" y="40" width="2" height="34"/><rect x="63" y="40" width="4" height="34"/><rect x="70" y="40" width="2" height="34"/><rect x="74" y="40" width="3" height="34"/></g><rect x="38" y="55" width="44" height="4" rx="2" style="fill:var(--gold)"/><path d="M40 34v-6h8M80 34v-6h-8M40 80v6h8M80 80v6h-8" style="fill:none;stroke:var(--gold);stroke-width:3"/></svg>`,
-`<svg viewBox="0 0 120 120"><path d="M30 64a16 16 0 0 1 3-32 24 24 0 0 1 46-6 19 19 0 0 1 11 38z" style="fill:var(--gold)"/><path d="M46 44l9 9 17-17" style="fill:none;stroke:var(--bk);stroke-width:6;stroke-linecap:round;stroke-linejoin:round"/><g style="fill:var(--wh)"><circle cx="42" cy="84" r="8"/><path d="M26 112a16 16 0 0 1 32 0z"/><circle cx="78" cy="84" r="8"/><path d="M62 112a16 16 0 0 1 32 0z"/></g></svg>`];
+const BG_ART=[`<svg viewBox="0 0 120 120"><circle cx="78" cy="58" r="38" style="fill:#0d0d0d;stroke:#555;stroke-width:1.5"/><circle cx="78" cy="58" r="30" style="fill:none;stroke:#2c2c2c;stroke-width:2"/><circle cx="78" cy="58" r="22" style="fill:none;stroke:#2c2c2c;stroke-width:2"/><circle cx="78" cy="58" r="12" style="fill:var(--gold)"/><circle cx="78" cy="58" r="2.5" style="fill:#0d0d0d"/><rect x="10" y="18" width="62" height="80" rx="4" style="fill:var(--pink)"/><rect x="10" y="74" width="62" height="5" style="fill:var(--gold)"/><rect x="10" y="83" width="62" height="5" style="fill:var(--gold);opacity:.6"/></svg>`];
 function bgFew(){document.body.classList.toggle('few',recs.length<3);document.body.classList.toggle('none',!recs.length);if(recs.length<3&&view=='stats')setView('col')}
 function bgNoun(){return {Vinyl:'record',CD:'CD',Cassette:'cassette'}[$('fType').value]||'record'}
-function bgClear(){['q','fGenre','fStyle','fDecade','fYear','fGrade'].forEach(i=>{if($(i))$(i).value=''});render()}
+function bgClear(){}
 function bgSign(){if(!$('settings').classList.contains('on'))toggleSet();if($('acBox').style.display!='block')acToggle()}
 function bgEmpty(){const V=$('view');if(!V||V.children.length!=1||V.textContent.trim()!='Nothing here yet.')return;const n=bgNoun(),a=n=='record'?'a record':'a '+n,L=view=='want'?wants:recs;let h;
  if(srAct())h=`<h2>Nothing found</h2><p>No ${n}s match your search or filters.</p><button class="icg" onclick="bgClear()">Show everything</button>`;
@@ -1055,18 +1040,8 @@ function bgEmpty(){const V=$('view');if(!V||V.children.length!=1||V.textContent.
 const _rnB=render;render=function(){const r=_rnB.apply(this,arguments);bgFew();bgEmpty();return r};
 const _svB=save;save=function(){const r=_svB.apply(this,arguments);bgFew();return r};
 bgFew();try{render()}catch(e){}
-// welcome screen – only on the very first open of a new user (never for someone who already has records)
-let bgW=0;
-function bgWelcome(){if(localStorage.welcomed)return;if(recs.length||wants.length||localStorage.fbUid){localStorage.welcomed=1;return}if(/^#[uw]=/.test(location.hash)||$('welc')||$('frOv').style.display=='block')return;
- const S=[['Welcome to Grooveby','All your records, CDs and cassettes in one place – with covers, tracklists and the stories behind them.'],['Adding is easy','Tap <b>+ Add vinyl</b>, then scan the barcode, take a photo of the label, or just type the name.'],['Keep it safe, share it','Sign in from the ☰ menu to back up your collection online, follow friends and share your collection with a link.'],['Optional: your AI helper','Add a free Google AI key in the ☰ menu and Grooveby can grade a record from a photo, tell the story of any album, answer your questions about it and suggest albums you\'ll love. No key? Everything else works just the same.']];
- const o=document.createElement('div');o.id='welc';document.body.append(o);history.pushState({vgw:1},'');
- const draw=()=>{const l=bgW==S.length-1;o.innerHTML=`<button class="alt wSkip">Skip</button><div class="wS">${BG_ART[bgW]||'<div style="font-size:84px;line-height:130px">✨</div>'}<h2>${S[bgW][0]}</h2><p>${S[bgW][1]}</p></div><div class="wDots">${S.map((x,i)=>`<i class="${i==bgW?'on':''}"></i>`).join('')}</div><button class="icg wGo">${l?'+ Add my first record':'Next ›'}</button>${l?'<button class="lnk wLook">Look around first</button>':''}`;
-  o.querySelector('.wSkip').onclick=()=>bgWClose();o.querySelector('.wGo').onclick=()=>{if(l)bgWClose().then(()=>{if($('addBox').style.display!='block')toggleAdd()});else{bgW++;draw()}};const k=o.querySelector('.wLook');if(k)k.onclick=()=>bgWClose()};
- let x0=null;o.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});o.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(d<-50&&bgW<S.length-1){bgW++;draw()}else if(d>50&&bgW>0){bgW--;draw()}});
- bgW=0;draw()}
 function bgWClose(){return new Promise(ok=>{const o=$('welc');localStorage.welcomed=1;if(o)o.remove();if(history.state&&history.state.vgw){vgIgnore=1;addEventListener('popstate',()=>setTimeout(ok,0),{once:true});history.back()}else ok()})}
 addEventListener('popstate',()=>{if($('welc')&&!(history.state&&history.state.vgw)){$('welc').remove();localStorage.welcomed=1}});
-setTimeout(bgWelcome,700);
 // plain words in the Add window
 (()=>{const o=[...$('sType').options].find(o=>o.value=='catno');if(o)o.textContent='by Catalogue number'})();
 // Part 3p – Deezer in the Listen row; tap anything in Stats to see those records; label badges on covers (Jugoton, PGP RTB, Diskoton…) and a label filter; copy my collection as text
@@ -1400,15 +1375,13 @@ async function pfFix(){if(!fbUser||!FB)return;const uid=fbUser.uid,F=FB.F,to=p=>
  if(Object.keys(got).length){fbProf=Object.assign(fbProf||{},got);pfErr='';pfCache();acDraw()}}
 const _plL=pfLoad;pfLoad=function(n){const r=_plL.apply(this,arguments);if(!n)setTimeout(()=>{if(fbUser&&!(fbProf||{}).username)pfFix()},4000);return r};
 // Part 3am – share from the format buttons: a small share icon sits in the top-right corner of VINYL, CD and CASSETTE; tapping it shares that list (collection or wantlist, whichever tab is open). The separate 📲 Share button next to View is gone, and on phones View is a small choice on the same line as the record count
-document.head.insertAdjacentHTML('beforeend','<style>#shBtn{display:none!important}#fmt>button{position:relative}#fmt .fsh{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;background:rgba(0,0,0,.14);color:inherit;opacity:.85;cursor:pointer}#fmt .fsh:hover{opacity:1;background:rgba(0,0,0,.25)}@media(max-width:600px){#fmt .fsh{top:2px;right:2px;width:18px;height:18px;font-size:11px;background:none;opacity:.7}#fmt>button{padding-right:16px!important}}</style>');
-function fshAdd(){document.querySelectorAll('#fmt>button').forEach(b=>{if(b.querySelector('.fsh'))return;const m=(b.getAttribute('onclick')||'').match(/setFmt\('(\w+)'/);if(!m)return;b.insertAdjacentHTML('beforeend','<span class="fsh" title="Share this list" role="button"><i class="ti ti-share"></i></span>');b.querySelector('.fsh').addEventListener('click',e=>{e.stopPropagation();e.preventDefault();if($('fType').value!=m[1])setFmt(m[1],b);shList()})})}
-const _sfM=setFmt;setFmt=function(){const r=_sfM.apply(this,arguments);fshAdd();return r};const _dcM=deco;deco=function(){const r=_dcM.apply(this,arguments);fshAdd();return r};fshAdd();
+document.head.insertAdjacentHTML('beforeend','<style>#shBtn{display:none!important}</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:699px){#stRow{flex-direction:row!important;align-items:center!important;flex-wrap:wrap!important;gap:4px 8px!important}#stRow #status{flex:1 1 auto}#stTools{order:2!important;width:auto!important;margin:0 0 0 auto!important;padding:4px 0!important}#stTools #mode{flex:none!important;width:auto!important;height:34px!important;font-size:13px!important;padding:4px 8px!important}}</style>');
 // Part 3an – phone tidy-up: the record count shows only the open list (no "· N in all formats"), and the count and View share one line right under Groove Talk (count on the left, View on the right)
 const _rnN=render;render=function(){const r=_rnN.apply(this,arguments);try{if(matchMedia('(max-width:699px)').matches){const s=$('status');s.textContent=s.textContent.replace(/ · \d+ in all formats$/,'')}}catch(e){}return r};render();
 document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:699px){#stRow{flex-wrap:nowrap!important;align-items:center!important;margin-top:6px}#stRow #status{flex:1 1 auto;min-width:0}#stTools{order:2!important;flex:none!important;margin:0 0 0 auto!important;padding:0!important}}</style>');
 // Part 3ao – the share icon moves from VINYL/CD/CASSETTE to the open Collection or Wantlist tab; it shares the list on screen (e.g. Collection + CD = your CD collection)
-document.head.insertAdjacentHTML('beforeend','<style>#fmt .fsh{display:none!important}#fmt>button{padding-right:revert!important}#tcol,#twant{position:relative}.tsh{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:15px;line-height:1;opacity:.85;cursor:pointer;padding:6px}.tabs .on .tsh{display:inline-block}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>#tcol,#twant{position:relative}.tsh{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:15px;line-height:1;opacity:.85;cursor:pointer;padding:6px}.tabs .on .tsh{display:inline-block}</style>');
 ['tcol','twant'].forEach(id=>{const t=$(id);if(!t||t.querySelector('.tsh'))return;t.insertAdjacentHTML('beforeend','<span class="tsh" title="Share this list" role="button"><i class="ti ti-share"></i></span>');t.querySelector('.tsh').addEventListener('click',e=>{e.stopPropagation();e.preventDefault();if(!$('fType').value){const b=document.querySelector('#fmt>button');if(b)setFmt('Vinyl',b)}shList()})});
 // Part 3ap – on laptops and computers, click GROOVEBY (top left) to refresh the app and load the newest version (phones just pull down to refresh)
 (()=>{const h=document.querySelector('header h1');if(!h||matchMedia('(max-width:699px)').matches)return;h.style.cursor='pointer';h.title='Tap to refresh';h.addEventListener('click',()=>{try{msg('Refreshing…')}catch(e){}location.replace(location.pathname+'?r='+Date.now())});if(/[?&]r=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)})();
@@ -1528,13 +1501,8 @@ async function spFind(r){const k=nm(bandName(r))+'|'+nm(r.title),C=spCache();if(
  let id=null;const s=await mb('release-group/?limit=5&query='+encodeURIComponent(`releasegroup:"${r.title}" AND artist:"${bandName(r)}"`)),G=(s['release-groups']||[]).filter(g=>nm(g.title)==nm(r.title));
  for(const g of G.slice(0,2)){await sleep(1100);const b=await mb('release?release-group='+g.id+'&inc=url-rels&limit=50');for(const x of b.releases||[]){id=pick(x.relations);if(id)break}if(id)break;await sleep(1100);id=pick((await mb('release-group/'+g.id+'?inc=url-rels')).relations);if(id)break}
  C[k]=id;try{localStorage.spC=JSON.stringify(C)}catch(e){}return id}
-const spOpen=id=>{if(matchMedia('(pointer:coarse)').matches)location.href='spotify:album:'+id;else window.open('https://open.spotify.com/album/'+id,'_blank')};
-const _sl4=showListen;showListen=function(r){_sl4(r);const a=$('listen').querySelector('a.sp');if(!a)return;const srch=a.getAttribute('href');
- a.onclick=async e=>{e.preventDefault();const C=spCache(),k=nm(bandName(r))+'|'+nm(r.title);if(C[k])return spOpen(C[k]);if(k in C){location.href=srch;return}
-  a.style.opacity=.5;msg('Finding the album on Spotify…');let id=null;try{id=await Promise.race([spFind(r),new Promise(z=>setTimeout(()=>z(null),12000))])}catch(x){}a.style.opacity='';
-  if(id)spOpen(id);else{msg('Couldn\'t find that exact album – showing Spotify search');location.href=srch}}};
 // Part 3ay – every listen button (Spotify, YouTube Music, Apple Music, Tidal) opens that exact album when it can be found, instead of a search list. Apple Music comes from Apple's free search; Spotify from MusicBrainz, then (with an AI key) from a Google-backed AI lookup for Spotify, Tidal and YouTube Music. Found links are remembered. If an album can't be found, the old search opens like before
-function lnCache(){try{return JSON.parse(localStorage.lnC||'{}')}catch(e){return{}}}
+function lnCache(){try{return JSON.parse(localStorage.lnC2||'{}')}catch(e){return{}}}
 function lnKey(r){return nm(bandName(r))+'|'+nm(r.title)}
 function jsonp(url,ms=9000){return new Promise(res=>{const cb='_jp'+Date.now()+Math.floor(Math.random()*1e4),s=document.createElement('script');const done=v=>{try{delete window[cb]}catch(e){}s.remove();res(v)};window[cb]=done;s.onerror=()=>done(null);setTimeout(()=>done(null),ms);s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.append(s)})}
 async function lnApple(r){const j=await jsonp('https://itunes.apple.com/search?entity=album&limit=15&term='+encodeURIComponent(bandName(r)+' '+r.title));const L=(j&&j.results)||[],a=nm(bandName(r)),t=nm(r.title);
@@ -1544,10 +1512,11 @@ async function lnAI(r){if(!localStorage.gkey)return{};const q=`Find the official
   const j=await x.json(),t=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n'),g=(re)=>{const k=t.match(re);return k?k[0]:null};
   return{sp:(g(/open\.spotify\.com\/(?:intl-\w+\/)?album\/([A-Za-z0-9]{22})/)||'').replace(/^.*album\//,'')||null,td:g(/(?:listen\.)?tidal\.com\/(?:browse\/)?album\/\d+/),ytm:g(/music\.youtube\.com\/(?:playlist\?list=(?:OLAK5uy_)[\w-]+|browse\/MPREb_[\w-]+)/)}}catch(e){}}return{}}
 async function lnFind(r,want){const k=lnKey(r),C=lnCache(),c=C[k]||{};
- if(want=='am'&&!('am' in c)){try{c.am=await lnApple(r)}catch(e){c.am=null}}
- if(want=='sp'&&!c.sp&&!('spMB' in c)){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
+ if(!c.wd&&['sp','td','am'].includes(want)){try{const w=await lnWD(r);['sp','td','am'].forEach(x=>{if(w[x]&&!c[x])c[x]=w[x]})}catch(e){}c.wd=1}
+ if(want=='am'&&!c.am&&!c.ap){try{c.am=await lnApple(r)}catch(e){}c.ap=1}
+ if(want=='sp'&&!c.sp&&!c.spMB){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
  if(['sp','td','ytm'].includes(want)&&!c[want]&&!c.ai&&localStorage.gkey){const a=await lnAI(r);c.ai=1;['sp','td','ytm'].forEach(x=>{if(a[x]&&!c[x])c[x]=a[x]})}
- const C2=lnCache();C2[k]=c;try{localStorage.lnC=JSON.stringify(C2)}catch(e){}return c[want]||null}
+ const C2=lnCache();C2[k]=c;try{localStorage.lnC2=JSON.stringify(C2)}catch(e){}return c[want]||null}
 const lnUrl=(k,v)=>k=='sp'?(matchMedia('(pointer:coarse)').matches?'spotify:album:'+v:'https://open.spotify.com/album/'+v):(/^https?:/.test(v)?v:'https://'+v);
 const _sl5=showListen;showListen=function(r){_sl5(r);$('listen').querySelectorAll('a.lbtn').forEach(a=>{const k=['sp','ytm','am','td'].find(c=>a.classList.contains(c));if(!k)return;const srch=a.getAttribute('href');
  a.onclick=async e=>{e.preventDefault();const phone=matchMedia('(pointer:coarse)').matches,go=(u,w)=>{if(w){w.location.href=u}else if(phone||u.startsWith('spotify:'))location.href=u;else window.open(u,'_blank')};
@@ -1563,19 +1532,12 @@ addEventListener('scroll',ttChk,{passive:true});setInterval(ttChk,1000);
 </script>
 
 <script>
-// Part 3ba – exact-album links also come from Wikidata (the free database behind Wikipedia), which stores the Spotify, Tidal and Apple Music album IDs for many albums. Checked first; a fresh memory (lnC2) so albums that failed before are tried again
+// Part 3ba – exact-album links also come from Wikidata (the free database behind Wikipedia), which stores the Spotify, Tidal and Apple Music album IDs for many albums. Checked first (the lookup itself sits in Part 3ay)
 async function lnWD(r){const W='https://www.wikidata.org/w/api.php?origin=*&format=json&',a=nm(bandName(r)),t=nm(r.title);
  const s=await(await fetch(W+'action=wbsearchentities&type=item&limit=10&language=en&search='+encodeURIComponent(r.title))).json(),L=(s.search||[]).filter(x=>nm(x.label||'')==t||nm(x.label||'').startsWith(t));
  const ok=L.filter(x=>/album|EP|record|compilation|soundtrack/i.test(x.description||'')&&nm(x.description||'').includes(a)),C=(ok.length?ok:L.filter(x=>/album/i.test(x.description||''))).slice(0,3);if(!C.length)return{};
  const e=await(await fetch(W+'action=wbgetentities&props=claims&ids='+C.map(x=>x.id).join('|'))).json(),v=(c,p)=>{const q=(c[p]||[])[0];return q&&q.mainsnak&&q.mainsnak.datavalue&&q.mainsnak.datavalue.value};
  for(const x of C){const c=(e.entities[x.id]||{}).claims||{},sp=v(c,'P2205'),td=v(c,'P4577'),am=v(c,'P2281');if(sp||td||am)return{sp:sp||null,td:td?'https://tidal.com/album/'+td:null,am:am?'https://music.apple.com/album/'+am:null}}return{}}
-lnCache=function(){try{return JSON.parse(localStorage.lnC2||'{}')}catch(e){return{}}};
-lnFind=async function(r,want){const k=lnKey(r),C=lnCache(),c=C[k]||{};
- if(!c.wd&&['sp','td','am'].includes(want)){try{const w=await lnWD(r);['sp','td','am'].forEach(x=>{if(w[x]&&!c[x])c[x]=w[x]})}catch(e){}c.wd=1}
- if(want=='am'&&!c.am&&!c.ap){try{c.am=await lnApple(r)}catch(e){}c.ap=1}
- if(want=='sp'&&!c.sp&&!c.spMB){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
- if(['sp','td','ytm'].includes(want)&&!c[want]&&!c.ai&&localStorage.gkey){const a=await lnAI(r);c.ai=1;['sp','td','ytm'].forEach(x=>{if(a[x]&&!c[x])c[x]=a[x]})}
- const C2=lnCache();C2[k]=c;try{localStorage.lnC2=JSON.stringify(C2)}catch(e){}return c[want]||null};
 // Part 3bb – "For you" never suggests albums already in your collection or wantlist: the AI is told every album you have, asked for extra picks, and anything you already have is removed before the 8 are shown
 const sgN=s=>nm(String(s||'').replace(/\s*[\(\[].*?[\)\]]\s*/g,' ').replace(/^the\s+/i,'')),sgHave=(a,t)=>{const A=sgN(a),T=sgN(t);return wants.concat(recs).some(x=>{const xa=sgN(bandName(x)),xt=sgN(x.title);return xt&&T&&(xt==T||xt.startsWith(T)||T.startsWith(xt))&&(xa==A||xa.includes(A)||A.includes(xa))})};
 const _aiSugX=aiSug;aiSug=async function(){const g=gem;gem=async function(parts,json){const p=parts[0]&&parts[0].text;if(p&&p.includes('Suggest 8 real albums')){const all=wants.concat(recs).map(r=>bandName(r)+' – '+r.title).slice(0,600);parts=[{text:p.replace('Suggest 8 real albums','Suggest 16 real albums')+'\n\nIMPORTANT – I already have ALL of these, never suggest any of them:\n'+all.join('\n')}]}
