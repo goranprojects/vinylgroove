@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 224</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 225</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1533,4 +1533,25 @@ const _sl4=showListen;showListen=function(r){_sl4(r);const a=$('listen').querySe
  a.onclick=async e=>{e.preventDefault();const C=spCache(),k=nm(bandName(r))+'|'+nm(r.title);if(C[k])return spOpen(C[k]);if(k in C){location.href=srch;return}
   a.style.opacity=.5;msg('Finding the album on Spotify…');let id=null;try{id=await Promise.race([spFind(r),new Promise(z=>setTimeout(()=>z(null),12000))])}catch(x){}a.style.opacity='';
   if(id)spOpen(id);else{msg('Couldn\'t find that exact album – showing Spotify search');location.href=srch}}};
+// Part 3ay – every listen button (Spotify, YouTube Music, Apple Music, Tidal) opens that exact album when it can be found, instead of a search list. Apple Music comes from Apple's free search; Spotify from MusicBrainz, then (with an AI key) from a Google-backed AI lookup for Spotify, Tidal and YouTube Music. Found links are remembered. If an album can't be found, the old search opens like before
+function lnCache(){try{return JSON.parse(localStorage.lnC||'{}')}catch(e){return{}}}
+function lnKey(r){return nm(bandName(r))+'|'+nm(r.title)}
+function jsonp(url,ms=9000){return new Promise(res=>{const cb='_jp'+Date.now()+Math.floor(Math.random()*1e4),s=document.createElement('script');const done=v=>{try{delete window[cb]}catch(e){}s.remove();res(v)};window[cb]=done;s.onerror=()=>done(null);setTimeout(()=>done(null),ms);s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.append(s)})}
+async function lnApple(r){const j=await jsonp('https://itunes.apple.com/search?entity=album&limit=15&term='+encodeURIComponent(bandName(r)+' '+r.title));const L=(j&&j.results)||[],a=nm(bandName(r)),t=nm(r.title);
+ const h=L.find(x=>nm(x.artistName)==a&&nm(x.collectionName)==t)||L.find(x=>nm(x.artistName).includes(a)&&nm(x.collectionName).startsWith(t))||L.find(x=>nm(x.collectionName).startsWith(t)&&(nm(x.artistName).includes(a)||a.includes(nm(x.artistName))));return h?h.collectionViewUrl.split('?')[0]:null}
+async function lnAI(r){if(!localStorage.gkey)return{};const q=`Find the official streaming pages for the music album "${r.title}" by ${bandName(r)}${r.year?' (originally released '+r.year+')':''}. Search the web, then reply with ONLY these three lines, using real links you found (write NONE if you did not find that exact album):\nSPOTIFY: https://open.spotify.com/album/...\nTIDAL: https://tidal.com/album/...\nYOUTUBE MUSIC: https://music.youtube.com/playlist?list=...`;
+ for(const m of ['gemini-flash-latest','gemini-flash-lite-latest']){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);const x=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.gkey},body:JSON.stringify({contents:[{parts:[{text:q}]}],tools:[{google_search:{}}]})});clearTimeout(tm);if(!x.ok)continue;
+  const j=await x.json(),t=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n'),g=(re)=>{const k=t.match(re);return k?k[0]:null};
+  return{sp:(g(/open\.spotify\.com\/(?:intl-\w+\/)?album\/([A-Za-z0-9]{22})/)||'').replace(/^.*album\//,'')||null,td:g(/(?:listen\.)?tidal\.com\/(?:browse\/)?album\/\d+/),ytm:g(/music\.youtube\.com\/(?:playlist\?list=(?:OLAK5uy_)[\w-]+|browse\/MPREb_[\w-]+)/)}}catch(e){}}return{}}
+async function lnFind(r,want){const k=lnKey(r),C=lnCache(),c=C[k]||{};
+ if(want=='am'&&!('am' in c)){try{c.am=await lnApple(r)}catch(e){c.am=null}}
+ if(want=='sp'&&!c.sp&&!('spMB' in c)){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
+ if(['sp','td','ytm'].includes(want)&&!c[want]&&!c.ai&&localStorage.gkey){const a=await lnAI(r);c.ai=1;['sp','td','ytm'].forEach(x=>{if(a[x]&&!c[x])c[x]=a[x]})}
+ const C2=lnCache();C2[k]=c;try{localStorage.lnC=JSON.stringify(C2)}catch(e){}return c[want]||null}
+const lnUrl=(k,v)=>k=='sp'?(matchMedia('(pointer:coarse)').matches?'spotify:album:'+v:'https://open.spotify.com/album/'+v):(/^https?:/.test(v)?v:'https://'+v);
+const _sl5=showListen;showListen=function(r){_sl5(r);$('listen').querySelectorAll('a.lbtn').forEach(a=>{const k=['sp','ytm','am','td'].find(c=>a.classList.contains(c));if(!k)return;const srch=a.getAttribute('href');
+ a.onclick=async e=>{e.preventDefault();const phone=matchMedia('(pointer:coarse)').matches,go=(u,w)=>{if(w){w.location.href=u}else if(phone||u.startsWith('spotify:'))location.href=u;else window.open(u,'_blank')};
+  const c=lnCache()[lnKey(r)]||{};if(c[k])return go(lnUrl(k,c[k]));const w=phone?null:window.open('about:blank','_blank');
+  a.style.opacity=.5;msg('Finding the album…');let v=null;try{v=await Promise.race([lnFind(r,k),new Promise(z=>setTimeout(()=>z(null),25000))])}catch(x){}a.style.opacity='';
+  if(v){msg('');go(lnUrl(k,v),w)}else{msg('Couldn\'t find that exact album – showing search');go(k=='sp'&&w?'https://open.spotify.com/search/'+srch.replace('spotify:search:',''):srch,w)}}})};
 </script>
