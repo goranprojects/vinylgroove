@@ -200,7 +200,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const DGK='stoLAdTGOkeOZSesZfrH',DGS='hWRCmdfmSjLvewKkJZyKTYtBZNbeTYfi';
 async function api(path){const t=localStorage.dtoken,k=DGK&&!/^\/(users|oauth)\//.test(path);if(!t&&!k){msg('Please save your Discogs token first');throw 0}
 const go=a=>fetch('https://api.discogs.com'+path+(path.includes('?')?'&':'?')+a);let r=await go(k?'key='+DGK+'&secret='+DGS:'token='+t);
-if(k){window.dgOk=r.status!=401&&r.status!=403;if(!dgOk&&t)r=await go('token='+t)}if(!r.ok)throw r.status;return r.json()}
+if(k){window.dgOk=r.status!=401&&r.status!=403;if(!dgOk&&t)r=await go('token='+t);if(typeof tokStat=='function')tokStat()}if(!r.ok)throw r.status;return r.json()}
 function tracksOf(d){return (d.tracklist||[]).filter(t=>t.type_!='heading').map(t=>({p:t.position,t:t.title,d:t.duration}))}
 async function fetchCovers(){const todo=recs.concat(wants).filter(r=>!r.cover||r.cover=='none');let n=0;for(const r of todo){try{const d=await api('/releases/'+r.id);
 r.cover=await coverOf(d);r.genres=d.genres||[];r.styles=d.styles||[];r.tracks=tracksOf(d);r.credits=credOf(d);r.country=d.country||'';if(!r.year)r.year=d.year||0;save()}catch(e){if(e===0)return}
@@ -900,7 +900,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 177</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 178</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
