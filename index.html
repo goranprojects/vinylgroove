@@ -743,7 +743,6 @@ function shareRec(){const r=list().find(x=>x.id==cur);if(r)shareNow(...recArgs(r
 function shareColl(){if(!recs.length)return msg('Add some records first');shareNow(...collArgs())}
 const _omC=openModal;openModal=async function(id){const res=await _omC(id),r=list().find(x=>x.id==id);if(r)setTimeout(()=>prep(...recArgs(r)),300);return res};
 $('xyBtn').parentNode.insertAdjacentHTML('beforeend','<button class="alt" id="shareRecBtn" onclick="shareRec()">📲 Share</button>');
-const _rsC=renderStats;renderStats=function(){_rsC();$('stats').insertAdjacentHTML('afterbegin','<div style="grid-column:1/-1"><button class="grAll" onclick="shareColl()"><span class="ic"><i class="ti ti-share"></i></span>Share my collection</button></div>');if(recs.length)setTimeout(()=>prep(...collArgs()),500)};
 // Part 3b – account: sign in with Google or email; collection and wantlist saved online and kept the same on every device
 const FBU='https://www.gstatic.com/firebasejs/13.5.1/',FBC={apiKey:'AIzaSyDosgvOVEcr3I_Rhy-qJO2xwFbym3sdJW0',authDomain:'grooveby.firebaseapp.com',projectId:'grooveby',storageBucket:'grooveby.firebasestorage.app',messagingSenderId:'538248693535',appId:'1:538248693535:web:25ed93535d8dc1f679122a'};
 let FB=null,fbLoading=null,fbUser=null,fbUnsub=[],fbReady=false,fbFirst={},fbPushT=null,fbBusy=false,fbAgain=false,fbState='';
@@ -900,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 191</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 192</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
