@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 226</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 227</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1560,4 +1560,17 @@ document.body.insertAdjacentHTML('beforeend','<button id="toTop" aria-label="Bac
 $('toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 const ttChk=()=>{const b=$('toTop');if(!b)return;b.classList.toggle('on',scrollY>innerHeight*1.2&&!$('wrap').classList.contains('on')&&!/flex|block/.test($('modal').style.display)&&!$('siN'))};
 addEventListener('scroll',ttChk,{passive:true});setInterval(ttChk,1000);
+// Part 3ba – exact-album links also come from Wikidata (the free database behind Wikipedia), which stores the Spotify, Tidal and Apple Music album IDs for many albums. Checked first; a fresh memory (lnC2) so albums that failed before are tried again
+async function lnWD(r){const W='https://www.wikidata.org/w/api.php?origin=*&format=json&',a=nm(bandName(r)),t=nm(r.title);
+ const s=await(await fetch(W+'action=wbsearchentities&type=item&limit=10&language=en&search='+encodeURIComponent(r.title))).json(),L=(s.search||[]).filter(x=>nm(x.label||'')==t||nm(x.label||'').startsWith(t));
+ const ok=L.filter(x=>/album|EP|record|compilation|soundtrack/i.test(x.description||'')&&nm(x.description||'').includes(a)),C=(ok.length?ok:L.filter(x=>/album/i.test(x.description||''))).slice(0,3);if(!C.length)return{};
+ const e=await(await fetch(W+'action=wbgetentities&props=claims&ids='+C.map(x=>x.id).join('|'))).json(),v=(c,p)=>{const q=(c[p]||[])[0];return q&&q.mainsnak&&q.mainsnak.datavalue&&q.mainsnak.datavalue.value};
+ for(const x of C){const c=(e.entities[x.id]||{}).claims||{},sp=v(c,'P2205'),td=v(c,'P4577'),am=v(c,'P2281');if(sp||td||am)return{sp:sp||null,td:td?'https://tidal.com/album/'+td:null,am:am?'https://music.apple.com/album/'+am:null}}return{}}
+lnCache=function(){try{return JSON.parse(localStorage.lnC2||'{}')}catch(e){return{}}};
+lnFind=async function(r,want){const k=lnKey(r),C=lnCache(),c=C[k]||{};
+ if(!c.wd&&['sp','td','am'].includes(want)){try{const w=await lnWD(r);['sp','td','am'].forEach(x=>{if(w[x]&&!c[x])c[x]=w[x]})}catch(e){}c.wd=1}
+ if(want=='am'&&!c.am&&!c.ap){try{c.am=await lnApple(r)}catch(e){}c.ap=1}
+ if(want=='sp'&&!c.sp&&!c.spMB){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
+ if(['sp','td','ytm'].includes(want)&&!c[want]&&!c.ai&&localStorage.gkey){const a=await lnAI(r);c.ai=1;['sp','td','ytm'].forEach(x=>{if(a[x]&&!c[x])c[x]=a[x]})}
+ const C2=lnCache();C2[k]=c;try{localStorage.lnC2=JSON.stringify(C2)}catch(e){}return c[want]||null};
 </script>
