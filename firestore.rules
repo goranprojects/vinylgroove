@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me(u) { return request.auth != null && request.auth.uid == u; }
+    function vis(u) { return get(/databases/$(database)/documents/users/$(u)).data.get('vis', 'private'); }
+    function canSee(u) {
+      return me(u) || vis(u) == 'public' ||
+        (request.auth != null && vis(u) == 'friends' &&
+         exists(/databases/$(database)/documents/users/$(u)/following/$(request.auth.uid)));
+    }
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid && name.matches('^[a-z0-9._]{3,20}$');
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    match /users/{u} {
+      allow read: if request.auth != null || resource.data.get('vis', 'private') == 'public';
+      allow write: if me(u);
+      match /recs/{id} { allow read, write: if me(u); }
+      match /wants/{id} { allow read, write: if me(u); }
+      match /shelf/{id} { allow read: if canSee(u); allow write: if me(u); }
+      match /shelfw/{id} { allow read: if canSee(u); allow write: if me(u); }
+      match /events/{id} { allow read: if canSee(u); allow write: if me(u); }
+      match /following/{v} { allow read: if request.auth != null; allow write: if me(u); }
+      match /followers/{v} {
+        allow read: if me(u);
+        allow create, update: if me(v) && request.resource.data.keys().hasOnly(['at', 'name', 'username', 'photo', 'inv']);
+        allow delete: if me(v) || me(u);
+      }
+    }
+  }
+}
