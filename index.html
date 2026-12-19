@@ -1560,6 +1560,9 @@ document.body.insertAdjacentHTML('beforeend','<button id="toTop" aria-label="Bac
 $('toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 const ttChk=()=>{const b=$('toTop');if(!b)return;b.classList.toggle('on',scrollY>innerHeight*1.2&&!$('wrap').classList.contains('on')&&!/flex|block/.test($('modal').style.display)&&!$('siN'))};
 addEventListener('scroll',ttChk,{passive:true});setInterval(ttChk,1000);
+</script>
+
+<script>
 // Part 3ba – exact-album links also come from Wikidata (the free database behind Wikipedia), which stores the Spotify, Tidal and Apple Music album IDs for many albums. Checked first; a fresh memory (lnC2) so albums that failed before are tried again
 async function lnWD(r){const W='https://www.wikidata.org/w/api.php?origin=*&format=json&',a=nm(bandName(r)),t=nm(r.title);
  const s=await(await fetch(W+'action=wbsearchentities&type=item&limit=10&language=en&search='+encodeURIComponent(r.title))).json(),L=(s.search||[]).filter(x=>nm(x.label||'')==t||nm(x.label||'').startsWith(t));
