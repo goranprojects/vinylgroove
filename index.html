@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 206</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 207</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1383,4 +1383,6 @@ function aiPQ(){const w=$('aiAskW');w.style.display='block';$('aiQ').focus()}
 const _omP=openModal;openModal=function(){const r=_omP.apply(this,arguments);try{const k=!!localStorage.gkey,c=view=='col';$('aiPBtn').style.display=k?'':'none';$('aiP').classList.remove('on');$('aiOG').style.display=c?'':'none';$('aiPGal').style.display=c?'':'none';$('aiAskW').style.display='none'}catch(e){}return r};
 // Part 3ah – fix: in the modern themes (Neon velvet, Graphite, Midnight) the main buttons in the ☰ menu, like "Continue with Google", had dark text on a dark background; they now keep their bright colour
 document.head.insertAdjacentHTML('beforeend','<style>body.md #settings button.icg{background:var(--gold)!important;border-color:var(--gold)!important;color:var(--bk)!important}</style>');
+// Part 3ai – Privacy policy link at the bottom of the ☰ menu (page: privacy.html)
+$('appV').insertAdjacentHTML('afterend','<div style="text-align:center;font:11px Arial;margin:0 0 6px"><a href="privacy.html" target="_blank" style="color:inherit;opacity:.6">Privacy policy</a></div>');
 </script>
