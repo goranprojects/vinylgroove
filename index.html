@@ -900,7 +900,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 182</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 183</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -957,10 +957,9 @@ searchDiscogs=async function(){const t=$('sType');if(t.value=='barcode'){bc.valu
  try{await _sd()}catch(e){msg('Could not reach Discogs – check your internet and try again');return}
  if(q.value&&!$('results').querySelector('.res'))msg('Nothing found on Discogs – try fewer words or check the spelling')};
 q.addEventListener('keydown',e=>{if(e.key=='Enter')setTimeout(()=>q.blur(),0)});
-// Scan for everyone: without an AI key it reads barcodes only (Gallery and Take photo need the AI key)
-const _gk=gkShow;gkShow=function(){_gk();const k=!!localStorage.gkey,b=$('lblBtn');b.style.display='flex';b.children[1].style.display=k?'':'none';lblTxt()};
-const _lt=lblTxt;lblTxt=function(){_lt();if(!localStorage.gkey)$('lblBtn').children[0].textContent='📷 Scan barcode'};
-const _ss=scanStart;scanStart=function(){_ss();const k=!!localStorage.gkey,p=$('scanP'),o=$('scanOv');if(p)p.style.display=k?'':'none';if(o&&o.firstChild)o.firstChild.textContent=k?'Barcodes scan by themselves.':'Point the camera at the barcode – it scans by itself.'};
+// Scan and Gallery for everyone: without an AI key photos are read on the phone (Part 3m)
+const _gk=gkShow;gkShow=function(){_gk();const k=!!localStorage.gkey,b=$('lblBtn');b.style.display='flex';b.children[1].style.display='';lblTxt()};
+const _lt=lblTxt;lblTxt=function(){_lt();if(!localStorage.gkey){const c=$('lblBtn').children[0];c.textContent=c.textContent.replace(' (AI)','')}};
 gkShow()})();
 // Part 3l – tidy menu: short sections (Account, Settings, My records, Delete), one row per item with its setting on the right, one box open at a time
 (()=>{const S=$('settings'),Q=s=>[...S.querySelectorAll(':scope > button')].find(b=>(b.getAttribute('onclick')||'').includes(s));
@@ -988,4 +987,45 @@ new MutationObserver(()=>{if(!S.classList.contains('on'))S.querySelectorAll('.mS
 // Who can see it closes after a choice (opens again if it could not be saved)
 const _pv=pfVis;pfVis=async function(v){const r=await _pv(v);if(v=='private'||(fbProf||{}).username){$('vsBox').style.display='none';acDraw()}return r};
 new MutationObserver(()=>{const m=$('vsMsg'),b=$('vsBox');if(m&&b.style.display=='none'&&/Could not/.test(m.textContent)){const t=m.textContent;b.style.display='block';acDraw();const n=$('vsMsg');if(n)n.textContent=t}}).observe($('vsBox'),{subtree:true,childList:true,characterData:true})})();
+</script>
+
+<script>
+// Part 3m – free label reading on the phone: without an AI key (or when AI can't help right now) Scan and Gallery photos are read on the phone for free, then the catalogue number and words are searched on Discogs; tap the words to change the search
+const LRV='7.0.0';let lrW=null,lrP=null,lrLog=()=>{};
+document.head.insertAdjacentHTML('beforeend','<style>#lrBox{margin:2px 0 6px;font:13px Arial,sans-serif}#lrBox:empty{display:none}#lrBox small{display:block;opacity:.75;margin-bottom:6px}#addBox #lrBox button{display:inline-block;width:auto;margin:0 6px 6px 0;padding:7px 12px;font:13px Arial,sans-serif;text-transform:none;letter-spacing:0;border-radius:16px;background:transparent!important;color:var(--wh)!important;border:1px solid var(--gold)!important}#addBox #lrBox button.on{background:var(--gold)!important;color:var(--bk)!important}#addBox #lrBox button.on::before{content:"✓ "}</style>');
+$('aiStat').insertAdjacentHTML('afterend','<div id="lrBox"></div>');
+new MutationObserver(()=>{if($('addBox').style.display!='block')$('lrBox').innerHTML=''}).observe($('addBox'),{attributes:true,attributeFilter:['style']});
+function lrLoad(){if(window.Tesseract)return Promise.resolve();return lrP||(lrP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@'+LRV+'/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{lrP=null;s.remove();no(0)};document.head.append(s)}))}
+async function lrWorker(){await lrLoad();if(!lrW)lrW=Tesseract.createWorker('eng',1,{logger:m=>lrLog(m)}).catch(e=>{lrW=null;throw 0});return lrW}
+function lrImg(f,rot){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1800/Math.max(i.width,i.height)),w=Math.round(i.width*k),h=Math.round(i.height*k),c=document.createElement('canvas'),s=rot%180;c.width=s?h:w;c.height=s?w:h;const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.5)';x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(i,-w/2,-h/2,w,h);URL.revokeObjectURL(u);ok(c)};i.onerror=()=>{URL.revokeObjectURL(u);no(1)};i.src=u})}
+const LRSTOP=new Set('STEREO MONO SIDE STRANA RPM RECORDS RECORD RECORDING RECORDED LTD LIMITED INC CORP MADE ALL RIGHTS RESERVED UNAUTHORISED UNAUTHORIZED COPYING HIRING LENDING PUBLIC PERFORMANCE BROADCASTING PROHIBITED PRODUCED PRODUCER ARRANGED WRITTEN PUBLISHED PUBLISHING COPYRIGHT DISTRIBUTED PRINTED MANUFACTURED SPEED PLAY THE AND FOR WITH FROM ZAGREB BEOGRAD LJUBLJANA SARAJEVO SKOPJE ZAŠTIĆENO AUTORSKO PRAVO PROIZVODNJA PLOČA'.split(' '));
+function lrParse(d){const L=[];(d.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>{const w=(l.words||[]).filter(w=>w.confidence>=55).map(w=>w.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')).filter(Boolean);if(w.length)L.push(w)})));
+ const T=L.map(l=>l.join(' ')).join('\n').toUpperCase(),cat=[],words=[],seen=new Set();
+ for(const m of T.matchAll(/\b([A-Z]{1,5})[ .\-]?(\d{3,7})\b/g)){const c=m[1]+' '+m[2];if(!LRSTOP.has(m[1])&&!cat.includes(c))cat.push(c)}
+ if(!cat.length)for(const m of T.matchAll(/\b\d{6,8}\b/g))if(!cat.includes(m[0]))cat.push(m[0]);
+ L.flat().forEach(w=>{const u=w.toUpperCase(),n=(w.match(/\p{L}/gu)||[]).length;if(w.length>=3&&n>=w.length*.6&&!LRSTOP.has(u)&&!seen.has(u)&&!cat.some(c=>c.split(' ')[0]==u)){seen.add(u);words.push(w)}});
+ return {cat,words,n:cat.length*2+words.length}}
+async function lrSearch(cat,words){const q=$('aq'),t=$('sType'),R=()=>!!$('results').querySelector('.res');
+ for(const c of cat.slice(0,3)){t.value='catno';q.value=c;await searchDiscogs();if(R())return c}
+ for(const w of [words.slice(0,5),words.slice().sort((a,b)=>b.length-a.length).slice(0,3),words.slice(0,2)]){if(!w.length)continue;t.value='q';q.value=w.join(' ');await searchDiscogs();if(R())return q.value}
+ t.value='q';q.value=words.slice(0,5).join(' ');return ''}
+const lrEsc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function lrChips(cat,words){const all=[...cat,...words].slice(0,14);$('lrBox').innerHTML=all.length?'<small>Words read from the label – tap to add or take them out of the search, then tap Search</small>'+all.map(w=>`<button class="alt" data-w="${lrEsc(w)}">${lrEsc(w)}</button>`).join(''):'';lrMark()}
+function lrHas(q,w){return (' '+q.toUpperCase()+' ').includes(' '+w.toUpperCase()+' ')}
+function lrMark(){const q=$('aq').value;$('lrBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',lrHas(q,b.dataset.w)))}
+$('lrBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=$('aq'),w=b.dataset.w;$('sType').value='q';q.value=lrHas(q.value,w)?(' '+q.value+' ').replace(new RegExp(' '+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ','i'),' ').trim().replace(/\s+/g,' '):(q.value+' '+w).trim();lrMark()});
+$('aq').addEventListener('input',lrMark);
+let lrT=0;async function lrRead(f,note){clearTimeout(lrT);let u='';try{u=URL.createObjectURL(f)}catch(e){}aiBusy(u);window.scanShot=0;const o=$('aiOv'),ob=o.querySelector('b'),os=o.querySelector('small');ob.textContent='📖 Reading the label…';os.textContent='Free, on your phone – the photo stays on your phone';
+ lrLog=m=>{if(/loading|initializ/.test(m.status||''))os.textContent='Getting the free reader ready (first time only)… '+Math.round((m.progress||0)*100)+'%';else if(m.status=='recognizing text')os.textContent='Reading… '+Math.round((m.progress||0)*100)+'%'};
+ $('results').innerHTML='';$('lrBox').innerHTML='';const pre=note?note+' ':'';
+ try{const w=await lrWorker();let best=null;
+  for(const r of [0,180,90,270]){if(r)ob.textContent='📖 Turning the photo to read it…';const c=await lrImg(f,r),{data}=await w.recognize(c,{},{blocks:true,text:true}),p=lrParse(data);if(!best||p.n>best.n)best=p;if(p.n>=3)break}
+  if(!best.n){msg(pre+'📖 Couldn’t read any words – take the photo again close up, in good light, with the label the right way up. Or type the artist and album below.');return}
+  ob.textContent='🔎 Searching Discogs…';os.textContent='';const found=await lrSearch(best.cat,best.words);lrChips(best.cat,best.words);
+  msg(pre+'📖 Read on your phone: '+[...best.cat.slice(0,1),...best.words.slice(0,6)].join(' · ')+(found?'':' – nothing found on Discogs. Tap the words below to change the search, or type it yourself.'))
+ }catch(e){msg(pre+(e===0?'📖 Couldn’t load the free reader – check your internet and try again':'📖 Couldn’t read the photo – try again'))}
+ finally{lrLog=()=>{};lrT=setTimeout(()=>{if(lrW){lrW.then(w=>w.terminate()).catch(()=>{});lrW=null}},120000);aiIdle();if(u)setTimeout(()=>URL.revokeObjectURL(u),2000);$('addBox').style.display='block';const r=$('results');setTimeout(()=>{try{(r.querySelector('.res')?r:$('aiStat')).scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},100)}}
+const _aiC4=aiCore;aiCore=async function(f){$('lrBox').innerHTML='';if(!localStorage.gkey)return lrRead(f);
+ let bad='';const _m=msg;msg=function(t){const s=String(t);if(/did not accept the key/.test(s))bad='⚠ The AI key didn’t work (check it in the ☰ menu), so the photo was read on your phone instead.';else if(/free .*limit/.test(s))bad='⚠ The free AI limit is used up for now, so the photo was read on your phone instead.';else if(/still busy|had a problem/.test(s))bad='⚠ AI is busy right now, so the photo was read on your phone instead.';return _m.apply(this,arguments)};
+ try{return await _aiC4(f)}finally{msg=_m;if(bad)setTimeout(()=>lrRead(f,bad),0)}};
 </script>
