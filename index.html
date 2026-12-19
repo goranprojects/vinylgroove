@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 225</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 226</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1554,4 +1554,10 @@ const _sl5=showListen;showListen=function(r){_sl5(r);$('listen').querySelectorAl
   const c=lnCache()[lnKey(r)]||{};if(c[k])return go(lnUrl(k,c[k]));const w=phone?null:window.open('about:blank','_blank');
   a.style.opacity=.5;msg('Finding the album…');let v=null;try{v=await Promise.race([lnFind(r,k),new Promise(z=>setTimeout(()=>z(null),25000))])}catch(x){}a.style.opacity='';
   if(v){msg('');go(lnUrl(k,v),w)}else{msg('Couldn\'t find that exact album – showing search');go(k=='sp'&&w?'https://open.spotify.com/search/'+srch.replace('spotify:search:',''):srch,w)}}})};
+// Part 3az – a round "back to top" button appears at the bottom right once you've scrolled down; one tap glides back to the top
+document.head.insertAdjacentHTML('beforeend','<style>#toTop{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:900;width:50px;height:50px;margin:0;padding:0!important;border-radius:50%!important;background:var(--gold)!important;color:var(--bk,#111)!important;border:0!important;font:bold 24px Arial;line-height:50px;box-shadow:0 8px 22px rgba(0,0,0,.5);opacity:0;transform:translateY(20px) scale(.8);pointer-events:none;transition:opacity .25s,transform .25s}#toTop.on{opacity:1;transform:none;pointer-events:auto}</style>');
+document.body.insertAdjacentHTML('beforeend','<button id="toTop" aria-label="Back to top" title="Back to top">↑</button>');
+$('toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+const ttChk=()=>{const b=$('toTop');if(!b)return;b.classList.toggle('on',scrollY>innerHeight*1.2&&!$('wrap').classList.contains('on')&&!/flex|block/.test($('modal').style.display)&&!$('siN'))};
+addEventListener('scroll',ttChk,{passive:true});setInterval(ttChk,1000);
 </script>
