@@ -900,7 +900,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 190</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 191</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1254,7 +1254,7 @@ async function flBack(uid,b){if(b)b.disabled=true;try{const s=await FB.F.getDoc(
  await FB.F.setDoc(FB.F.doc(FB.db,'users',fbUser.uid,'following',uid),{at:Date.now(),name:p.name||d.name||'',username:p.username||d.username||'',photo:p.photo||d.photo||''});await flSet(uid,1);msg('Following '+(p.name||d.name||'@'+(p.username||d.username)));frHome()}catch(e){if(b)b.disabled=false;msg('Couldn\u2019t follow \u2013 check your internet')}}
 // opening an invite link: #i=username
 let INV=null;
-async function invOpen(){const m=location.hash.match(/^#i=([a-z0-9._]{3,20})$/i);if(!m)return;const n=m[1].toLowerCase();history.replaceState(null,'',location.pathname+location.search);try{localStorage.invFrom=JSON.stringify({n,t:Date.now()})}catch(e){}frPush();frShow('<h2>Loading\u2026</h2>');
+async function invOpen(){const m=location.hash.match(/^#i=([a-z0-9._]{3,20})$/i);if(!m)return;const n=m[1].toLowerCase();history.replaceState(null,'',location.pathname+location.search);frPush();frShow('<h2>Loading\u2026</h2>');
  try{await fbLoad();await fbAuthWait;const s=await FB.F.getDoc(FB.F.doc(FB.db,'usernames',n));if(!s.exists()){delete localStorage.invFrom;return frShow('<h2>Invite not found</h2><p>No one has the username @'+clean(n)+' any more.</p>'+frJoin())}await invCard(s.data().uid,n)}catch(e){frShow('<h2>Can\'t open</h2><p>Check your internet and try the link again.</p>')}}
 async function invCard(uid,n,now){let p={username:n};try{const s=await FB.F.getDoc(FB.F.doc(FB.db,'users',uid));if(s.exists())p=Object.assign(p,s.data())}catch(e){}INV={uid,n,p};
  const nm=clean(p.name||'@'+n),un='@'+clean(n),me=!!fbUser&&fbUser.uid==uid,fol=fbUser&&!me?await frIsFollowing(uid):false;
@@ -1265,7 +1265,7 @@ async function invCard(uid,n,now){let p={username:n};try{const s=await FB.F.getD
  else h+=`<button class="icg" id="invFol" onclick="invFollow()">+ Follow ${un}</button>`;
  if(!me)h+=`<button class="alt" onclick="frView('${uid}')">\ud83d\udc40 See ${nm}\u2019s collection</button>`;frShow(h+'</div>'+frJoin())}
 async function invFollow(){if(!INV||!fbUser)return;const b=$('invFol');if(b)b.disabled=true;try{const p=INV.p;await FB.F.setDoc(FB.F.doc(FB.db,'users',fbUser.uid,'following',INV.uid),{at:Date.now(),name:p.name||'',username:p.username||INV.n,photo:p.photo||''});await flSet(INV.uid,1,true);delete localStorage.invFrom;msg('Following @'+INV.n);invCard(INV.uid,INV.n,true)}catch(e){if(b)b.disabled=false;msg('Couldn\u2019t follow \u2013 check your internet')}}
-function invSignIn(){frClose();afterBack(()=>mnShow('acBox'))}
+function invSignIn(){try{if(INV)localStorage.invFrom=JSON.stringify({n:INV.n,t:Date.now()})}catch(e){}frClose();afterBack(()=>mnShow('acBox'))}
 // after signing in, a waiting invite (less than 3 days old) is followed by itself
 async function invAuto(){let v;try{v=JSON.parse(localStorage.invFrom||'')}catch(e){return}if(!v||!fbUser||!FB)return;if(Date.now()-v.t>3*864e5){delete localStorage.invFrom;return}
  try{const s=await FB.F.getDoc(FB.F.doc(FB.db,'usernames',v.n));if(!s.exists()){delete localStorage.invFrom;return}const uid=s.data().uid;if(uid==fbUser.uid){delete localStorage.invFrom;return}
@@ -1273,4 +1273,12 @@ async function invAuto(){let v;try{v=JSON.parse(localStorage.invFrom||'')}catch(
   delete localStorage.invFrom;const show=()=>{frPush();invCard(uid,v.n,true)};if($('settings').classList.contains('on')){toggleSet();afterBack(show)}else show()}catch(e){}}
 const _fbAU=fbAuth;fbAuth=function(u){_fbAU.apply(this,arguments);if(u)setTimeout(()=>{invAuto();flCheck();flSync()},2000);else{const b=$('frBtn');if(b)b.classList.remove('nw')}};
 invOpen();addEventListener('hashchange',invOpen);
+// Part 3v – invite page: 📲 Add Grooveby to your home screen, for friends who open an invite in their phone's browser (one tap where the browser allows it, otherwise the steps for their phone). Hidden when Grooveby is already opened from the home screen, and on your own invite link. When Grooveby is in the app stores, this can become store links.
+let hsEv=null;addEventListener('beforeinstallprompt',e=>{hsEv=e});
+addEventListener('appinstalled',()=>{hsEv=null;const b=$('hsBox');if(b)b.remove();msg('Grooveby is on your home screen 🎉')});
+function hsHave(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
+function hsIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1)}
+function hsSteps(){return hsIOS()?'Tap the <b>Share</b> button in your browser (the square with the arrow ⬆), then <b>Add to Home Screen</b>.':/Android/.test(navigator.userAgent)?'Tap the <b>⋮</b> menu in your browser, then <b>Add to Home screen</b> (or <b>Install app</b>).':'Open your browser menu and choose <b>Install Grooveby</b> (or <b>Add to Home screen</b>).'}
+async function hsAdd(){if(hsEv){const e=hsEv;hsEv=null;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome=='accepted'){const b=$('hsBox');if(b)b.remove();return}}catch(x){}}const t=$('hsTip');if(t){t.innerHTML=hsSteps();t.style.display='block'}}
+const _icV=invCard;invCard=async function(uid){const r=await _icV.apply(this,arguments);try{const c=document.querySelector('#frOv .invC');if(c&&!$('hsBox')&&!hsHave()&&!(fbUser&&fbUser.uid==uid))c.insertAdjacentHTML('afterend','<div class="fbox" id="hsBox" style="margin-top:18px">📲 <b>Keep Grooveby on your phone</b><br><small style="opacity:.85">No app store needed – add it to your home screen and it opens like an app.</small><button class="alt" style="display:block;margin-top:10px" onclick="hsAdd()">📲 Add Grooveby to your home screen</button><div id="hsTip" style="display:none;margin-top:10px;line-height:1.45"></div></div>')}catch(e){}return r};
 </script>
