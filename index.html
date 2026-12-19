@@ -900,7 +900,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 181</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 182</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -932,4 +932,60 @@ const S=$('settings');window.mnFix=function(){const on=S.classList.contains('on'
 new MutationObserver(mnFix).observe(S,{attributes:true,attributeFilter:['class']});
 const _tS=toggleSet;toggleSet=function(){_tS.apply(this,arguments);mnFix();if(S.classList.contains('on'))S.scrollTop=0};
 addEventListener('resize',()=>{if(S.classList.contains('on'))mnFix()})})();
+// Part 3k – big Add window: full screen on the phone, a window in the middle on the laptop; Scan, Gallery, search and a barcode-number box in one place
+(()=>{const A=$('addBox');A.classList.add('adW');
+document.head.insertAdjacentHTML('beforeend','<style>html.adOpen,html.adOpen body{overflow:hidden}#addBox.adW{position:fixed;inset:0;z-index:940;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:0;padding:0 16px 40px;font-family:Arial,sans-serif}#addHd{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;margin:0 -16px 14px;padding:12px 16px;background:inherit;border-bottom:3px solid var(--gold)}#addHd b{flex:1;font-family:"Arial Black",sans-serif;font-size:18px;letter-spacing:1px;color:var(--gold);text-transform:uppercase}#addX{width:42px;height:42px;padding:0!important;border-radius:50%;font-size:18px;flex:none;margin:0}#addBox .adL{display:block;font:bold 11px Arial,sans-serif;letter-spacing:1.5px;color:var(--gold);margin:16px 0 6px;text-transform:uppercase}#addBox .adR{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}#addBox .adR input,#addBox .adR select{flex:1;min-width:0;width:auto;margin:0}#addBox .adR button{flex:none;margin:0}#addBox #lblBtn button{padding:16px 8px;font-size:16px}#addBox #aiStat:empty{display:none}#addBox .adNone{font-size:14px;opacity:.85;padding:10px 2px;line-height:1.4}body:not(.lt) #addBox.adW{background:var(--bk)}#addDim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:939}@media(min-width:760px){#addBox.adW{left:0;right:0;top:0;bottom:0;margin:28px auto;max-width:680px;border:3px solid var(--gold);border-radius:14px}html.adOpen #addDim{display:block}}</style>');
+const q=$('aq'),sb=[...A.children].find(e=>e.tagName=='BUTTON'&&(e.getAttribute('onclick')||'').includes('searchDiscogs')),hd=document.createElement('div');
+hd.id='addHd';hd.innerHTML='<b id="addT">Add vinyl</b><button id="addX" class="alt" title="Close" onclick="adClose()">✕</button>';A.prepend(hd);
+const L=t=>{const e=document.createElement('span');e.className='adL';e.textContent=t;return e},R=(...k)=>{const e=document.createElement('div');e.className='adR';e.append(...k);return e};
+q.placeholder='Artist and album';$('aiStat').after(L('Search by artist and album'),R(q,sb),R($('aType'),$('sType')),L('Barcode won’t scan? Type the number'));
+const bc=document.createElement('input');bc.id='bcIn';bc.setAttribute('inputmode','numeric');bc.setAttribute('autocomplete','off');bc.placeholder='Numbers under the barcode';bc.onkeydown=e=>{if(e.key=='Enter')bcFind()};
+const bb=document.createElement('button');bb.textContent='Find';bb.onclick=()=>bcFind();$('results').before(R(bc,bb));
+const bo=[...$('sType').options].find(o=>o.value=='barcode');if(bo)bo.hidden=true;
+const dim=document.createElement('div');dim.id='addDim';dim.onclick=()=>adClose();document.body.append(dim);
+window.adClose=()=>{A.style.display='none'};
+const adT=()=>{$('addT').textContent='Add '+({Vinyl:'vinyl',CD:'a CD',Cassette:'a cassette'}[$('aType').value]||'a record')};$('aType').addEventListener('change',adT);
+let was=false;new MutationObserver(()=>{const on=A.style.display=='block';if(on==was)return;was=on;document.documentElement.classList.toggle('adOpen',on);const st=history.state&&history.state.vga;if(on){adT();if(!st)history.pushState({vga:1},'')}else if(st){vgIgnore=1;history.back()}}).observe(A,{attributes:true,attributeFilter:['style']});
+addEventListener('popstate',()=>{if(A.style.display!='block'||(history.state&&history.state.vga))return;const so=$('scanOv'),ao=$('aiOv');if(so&&so.style.display!='none'){$('scanX').click();history.pushState({vga:1},'');return}if(ao&&ao.style.display!='none'){aiIdle();history.pushState({vga:1},'');return}was=false;A.style.display='none';document.documentElement.classList.remove('adOpen')});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&A.style.display=='block'&&$('modal').style.display!='flex')adClose()});
+const _sd=searchDiscogs;
+window.bcFind=async function(){const c=(bc.value||'').replace(/\D/g,'');if(c.length<6){msg('Type all the numbers under the barcode (usually 12 or 13)');bc.focus();return}bc.value=c;bc.blur();
+ const t=$('sType'),oq=q.value,ot=t.value=='barcode'?'q':t.value;q.value=c;t.value='barcode';let pr;try{pr=_sd()}finally{q.value=oq;t.value=ot}
+ try{await pr}catch(e){msg('Could not reach Discogs – check your internet and try again');return}
+ if(!$('results').querySelector('.res')){$('results').innerHTML='<div class="adNone">Nothing found for barcode <b>'+c+'</b>. Check the number, or search by artist and album above.</div>';msg('')}};
+searchDiscogs=async function(){const t=$('sType');if(t.value=='barcode'){bc.value=q.value;q.value='';t.value='q';return bcFind()}
+ try{await _sd()}catch(e){msg('Could not reach Discogs – check your internet and try again');return}
+ if(q.value&&!$('results').querySelector('.res'))msg('Nothing found on Discogs – try fewer words or check the spelling')};
+q.addEventListener('keydown',e=>{if(e.key=='Enter')setTimeout(()=>q.blur(),0)});
+// Scan for everyone: without an AI key it reads barcodes only (Gallery and Take photo need the AI key)
+const _gk=gkShow;gkShow=function(){_gk();const k=!!localStorage.gkey,b=$('lblBtn');b.style.display='flex';b.children[1].style.display=k?'':'none';lblTxt()};
+const _lt=lblTxt;lblTxt=function(){_lt();if(!localStorage.gkey)$('lblBtn').children[0].textContent='📷 Scan barcode'};
+const _ss=scanStart;scanStart=function(){_ss();const k=!!localStorage.gkey,p=$('scanP'),o=$('scanOv');if(p)p.style.display=k?'':'none';if(o&&o.firstChild)o.firstChild.textContent=k?'Barcodes scan by themselves.':'Point the camera at the barcode – it scans by itself.'};
+gkShow()})();
+// Part 3l – tidy menu: short sections (Account, Settings, My records, Delete), one row per item with its setting on the right, one box open at a time
+(()=>{const S=$('settings'),Q=s=>[...S.querySelectorAll(':scope > button')].find(b=>(b.getAttribute('onclick')||'').includes(s));
+document.head.insertAdjacentHTML('beforeend','<style>#settings .mHd{font:bold 11px Arial,sans-serif;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin:8px 4px 0;flex-shrink:0}#settings .mHd:first-child{margin-top:0}#settings .mSec{border:1px solid rgba(255,255,255,.12);border-radius:10px;overflow:hidden;flex-shrink:0}body.lt #settings .mSec{border-color:rgba(0,0,0,.15)}#settings .mSec>button{display:flex;align-items:center;gap:6px;width:100%;margin:0!important;border:0!important;border-top:1px solid rgba(255,255,255,.08)!important;border-radius:0!important;padding:11px 12px!important;font:15px Arial,sans-serif!important;text-transform:none!important;letter-spacing:0!important;text-align:left;min-height:46px;box-shadow:none!important;outline:0}#settings .mSec>button:first-child{border-top:0!important}body.lt #settings .mSec>button{border-top-color:rgba(0,0,0,.08)!important}#settings .mSec>button[style*="display: none"]+div+button{border-top:0!important}#settings .mSec .ms{margin-left:auto;font:13px Arial,sans-serif!important;color:inherit!important;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%;text-align:right}#settings .mSec .ms.warn{color:var(--gold)!important;opacity:1}#settings .mSec>button::after{content:"›";margin-left:6px;opacity:.45;font-size:20px;line-height:1;transition:transform .2s;flex:none}#settings .mSec>button.open::after{transform:rotate(90deg)}#settings .mSec>div{padding:10px 12px 12px;border-top:1px solid rgba(255,255,255,.08)}body.lt #settings .mSec>div{border-top-color:rgba(0,0,0,.08)}#settings .mGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex-shrink:0}#settings .mGrid>button{margin:0!important;padding:11px 6px!important;font:14px Arial,sans-serif!important;text-transform:none!important;letter-spacing:0!important;text-align:center!important;border-radius:10px!important;min-height:46px}#settings .mDel>button{color:#ff8a80!important}body.lt #settings .mDel>button{color:#b3261e!important}@media(min-width:601px){#settings{width:330px!important}}</style>');
+const dtB=$('dtBox').previousElementSibling,gkB=$('gkBox').previousElementSibling;
+if(dtB.firstChild&&dtB.firstChild.nodeType==3)dtB.firstChild.textContent='🔑 Discogs token ';
+const H=t=>{const e=document.createElement('div');e.className='mHd';e.textContent=t;return e},C=(c,...k)=>{const e=document.createElement('div');e.className=c;e.append(...k.filter(Boolean));return e};
+const items=[H('Account'),C('mSec',$('acBtn'),$('acBox'),$('pfBtn'),$('pfBox'),$('vsBtn'),$('vsBox')),
+ H('Settings'),C('mSec',dtB,$('dtBox'),gkB,$('gkBox'),$('scBtn'),$('scBox'),$('thBtn'),$('thBox')),
+ H('My records'),C('mGrid',Q("'csv'"),Q('fetchCovers'),Q('backup()'),Q("'rf'")),C('mSec',Q('google.com/maps')),
+ H('Delete'),C('mGrid mDel',Q('clearList(1)'),Q('clearList(0)'))];
+S.prepend(...items);
+const thName=()=>{const c=localStorage.theme2||localStorage.theme||'plum',o=[...$('theme').options].find(o=>o.value==c);return o?o.textContent.replace(/^🎨\s*Theme:\s*/,''):''};
+window.mnDeco=function(){S.querySelectorAll('.mSec>button').forEach(b=>{let ms=b.querySelector('.ms,#tokstat,#gkstat');
+ if(!ms){const t=b.textContent.trim();let lab=t,st='';const m=t.match(/^(.*?)(?:\s+·\s+|\s+–\s+|:\s+)(.+)$/);if(m){lab=m[1];st=m[2]}
+  if(b.id=='acBtn'){lab='☁ Account';st=/✓/.test(t)?'Signed in':'Sign in'}
+  b.textContent=lab;ms=document.createElement('span');ms.className='ms';ms.textContent=st;b.append(ms)}
+ if(!ms.classList.contains('ms'))ms.classList.add('ms');
+ let v=ms.textContent.replace(/^[✓·]\s*/,'');if(b.id=='thBtn')v=thName();v=v?v[0].toUpperCase()+v.slice(1):'';if(ms.textContent!=v)ms.textContent=v;
+ ms.classList.toggle('warn',/^⚠/.test(v));const x=b.nextElementSibling;b.classList.toggle('open',!!x&&x.tagName=='DIV'&&x.style.display=='block')})};
+new MutationObserver(mnDeco).observe(S,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});mnDeco();
+// one box open at a time; everything folds up when the menu closes
+S.addEventListener('click',e=>{const b=e.target.closest('.mSec>button');if(!b)return;const x=b.nextElementSibling;if(!x||x.tagName!='DIV')return;S.querySelectorAll('.mSec>div').forEach(d=>{if(d!=x&&d.style.display=='block')d.style.display='none'})},true);
+new MutationObserver(()=>{if(!S.classList.contains('on'))S.querySelectorAll('.mSec>div').forEach(d=>{if(d.style.display=='block')d.style.display='none'})}).observe(S,{attributes:true,attributeFilter:['class']});
+// Who can see it closes after a choice (opens again if it could not be saved)
+const _pv=pfVis;pfVis=async function(v){const r=await _pv(v);if(v=='private'||(fbProf||{}).username){$('vsBox').style.display='none';acDraw()}return r};
+new MutationObserver(()=>{const m=$('vsMsg'),b=$('vsBox');if(m&&b.style.display=='none'&&/Could not/.test(m.textContent)){const t=m.textContent;b.style.display='block';acDraw();const n=$('vsMsg');if(n)n.textContent=t}}).observe($('vsBox'),{subtree:true,childList:true,characterData:true})})();
 </script>
