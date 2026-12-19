@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 223</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 224</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1521,4 +1521,16 @@ function siNudge(){try{if(localStorage.siN||localStorage.fbUid||(typeof fbUser!=
  const [a,b]=d.querySelectorAll('button');a.onclick=()=>{d.remove();bgSign()};b.onclick=()=>d.remove()}catch(e){}}
 const _arSi=addRelease;addRelease=async function(...a){const r=await _arSi.apply(this,a);setTimeout(siNudge,2500);return r};
 setTimeout(siNudge,6000);
+// Part 3ax – Spotify button opens the exact album (found through MusicBrainz's Spotify links) instead of a search list; if the album isn't found it falls back to the search like before
+function spCache(){try{return JSON.parse(localStorage.spC||'{}')}catch(e){return{}}}
+async function spFind(r){const k=nm(bandName(r))+'|'+nm(r.title),C=spCache();if(k in C)return C[k];
+ const mb=async u=>(await fetch('https://musicbrainz.org/ws/2/'+u+(u.includes('?')?'&':'?')+'fmt=json')).json(),pick=rels=>{for(const x of rels||[]){const m=((x.url&&x.url.resource)||'').match(/open\.spotify\.com\/album\/([A-Za-z0-9]+)/);if(m)return m[1]}return null};
+ let id=null;const s=await mb('release-group/?limit=5&query='+encodeURIComponent(`releasegroup:"${r.title}" AND artist:"${bandName(r)}"`)),G=(s['release-groups']||[]).filter(g=>nm(g.title)==nm(r.title));
+ for(const g of G.slice(0,2)){await sleep(1100);const b=await mb('release?release-group='+g.id+'&inc=url-rels&limit=50');for(const x of b.releases||[]){id=pick(x.relations);if(id)break}if(id)break;await sleep(1100);id=pick((await mb('release-group/'+g.id+'?inc=url-rels')).relations);if(id)break}
+ C[k]=id;try{localStorage.spC=JSON.stringify(C)}catch(e){}return id}
+const spOpen=id=>{if(matchMedia('(pointer:coarse)').matches)location.href='spotify:album:'+id;else window.open('https://open.spotify.com/album/'+id,'_blank')};
+const _sl4=showListen;showListen=function(r){_sl4(r);const a=$('listen').querySelector('a.sp');if(!a)return;const srch=a.getAttribute('href');
+ a.onclick=async e=>{e.preventDefault();const C=spCache(),k=nm(bandName(r))+'|'+nm(r.title);if(C[k])return spOpen(C[k]);if(k in C){location.href=srch;return}
+  a.style.opacity=.5;msg('Finding the album on Spotify…');let id=null;try{id=await Promise.race([spFind(r),new Promise(z=>setTimeout(()=>z(null),12000))])}catch(x){}a.style.opacity='';
+  if(id)spOpen(id);else{msg('Couldn\'t find that exact album – showing Spotify search');location.href=srch}}};
 </script>
