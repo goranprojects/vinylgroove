@@ -899,7 +899,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 227</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 228</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1573,4 +1573,10 @@ lnFind=async function(r,want){const k=lnKey(r),C=lnCache(),c=C[k]||{};
  if(want=='sp'&&!c.sp&&!c.spMB){try{c.sp=await spFind(r)}catch(e){}c.spMB=1}
  if(['sp','td','ytm'].includes(want)&&!c[want]&&!c.ai&&localStorage.gkey){const a=await lnAI(r);c.ai=1;['sp','td','ytm'].forEach(x=>{if(a[x]&&!c[x])c[x]=a[x]})}
  const C2=lnCache();C2[k]=c;try{localStorage.lnC2=JSON.stringify(C2)}catch(e){}return c[want]||null};
+// Part 3bb – "For you" never suggests albums already in your collection or wantlist: the AI is told every album you have, asked for extra picks, and anything you already have is removed before the 8 are shown
+const sgN=s=>nm(String(s||'').replace(/\s*[\(\[].*?[\)\]]\s*/g,' ').replace(/^the\s+/i,'')),sgHave=(a,t)=>{const A=sgN(a),T=sgN(t);return wants.concat(recs).some(x=>{const xa=sgN(bandName(x)),xt=sgN(x.title);return xt&&T&&(xt==T||xt.startsWith(T)||T.startsWith(xt))&&(xa==A||xa.includes(A)||A.includes(xa))})};
+const _aiSugX=aiSug;aiSug=async function(){const g=gem;gem=async function(parts,json){const p=parts[0]&&parts[0].text;if(p&&p.includes('Suggest 8 real albums')){const all=wants.concat(recs).map(r=>bandName(r)+' – '+r.title).slice(0,600);parts=[{text:p.replace('Suggest 8 real albums','Suggest 16 real albums')+'\n\nIMPORTANT – I already have ALL of these, never suggest any of them:\n'+all.join('\n')}]}
+  const out=await g.call(this,parts,json);if(!p||!p.includes('Suggest 8 real albums'))return out;try{const a=JSON.parse(out);return JSON.stringify((Array.isArray(a)?a:[]).filter(x=>x&&x.artist&&x.title&&!sgHave(x.artist,x.title)).slice(0,8))}catch(e){return out}};
+ try{return await _aiSugX.apply(this,arguments)}finally{gem=g}};
+const _sugDrawX=sugDraw;sugDraw=function(){const S=sugGet();if(S&&S.items){const k=S.items.filter(x=>!sgHave(x.a,x.t));if(k.length!=S.items.length){S.items=k;try{localStorage.aiSug=JSON.stringify(S)}catch(e){}}}return _sugDrawX.apply(this,arguments)};
 </script>
