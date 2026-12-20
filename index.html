@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 242</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 243</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1645,4 +1645,15 @@ function abWClose(){const w=$('abW');if(w&&!w.classList.contains('nk'))w.open=fa
 const _aiPSw=aiPS;aiPS=function(){abWClose();return _aiPSw.apply(this,arguments)};
 const _aiStw=aiStory;aiStory=function(){abWClose();return _aiStw.apply(this,arguments)};
 $('aiSt').addEventListener('toggle',e=>{if(e.target.tagName=='DETAILS'&&e.target.open)abWClose()},true);
+// Part 3bl – in a record window only one section is open at a time: opening Wikipedia & Discogs, the AI story, Tracklist, Who played on it, Missing albums, the grading guide, the AI photo grader or the question box closes the others. Sections that belong together stay open together (the AI story with the question box, the grading guide with the photo grader)
+const PNL={abW:[()=>$('abW'),'d'],st:[()=>$('aiSt')&&$('aiSt').querySelector('details'),'d'],trk:[()=>$('trk'),'d'],crd:[()=>$('crd'),'d'],miss:[()=>$('miss'),'h'],gd:[()=>$('gdBox'),'s'],gc:[()=>$('gcAI'),'s'],ask:[()=>$('aiAskW'),'s']},PNG=[['st','ask'],['gd','gc']];
+const pnIs=k=>{const [g,t]=PNL[k],e=g();if(!e)return false;return t=='d'?e.open&&!(k=='abW'&&e.classList.contains('nk')):t=='h'?!!e.innerHTML.trim():e.style.display=='block'};
+const pnClose=k=>{const [g,t]=PNL[k],e=g();if(!e)return;if(t=='d')e.open=false;else if(t=='h'){e.innerHTML='';e.dataset.open=''}else e.style.display='none'};
+let pnSt={},pnBusy=0;
+function pnCheck(){if(pnBusy)return;const now={};for(const k in PNL)now[k]=pnIs(k);const opened=Object.keys(PNL).filter(k=>now[k]&&!pnSt[k]);
+ if(opened.length==1&&$('modal').style.display!='none'){const k=opened[0],keep=new Set([k,...(PNG.find(g=>g.includes(k))||[])]);pnBusy=1;try{for(const o in PNL)if(!keep.has(o)&&now[o]){pnClose(o);now[o]=false}}finally{pnBusy=0}}
+ pnSt=now}
+new MutationObserver(()=>pnCheck()).observe($('modal'),{subtree:true,childList:true,attributes:true,attributeFilter:['open','style']});
+$('modal').addEventListener('toggle',()=>pnCheck(),true);
+const _omPN=openModal;openModal=function(){pnBusy=1;let r;try{r=_omPN.apply(this,arguments)}finally{pnBusy=0}const s={};for(const k in PNL)s[k]=pnIs(k);pnSt=s;return r};
 </script>
