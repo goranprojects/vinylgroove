@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 239</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 240</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1624,4 +1624,6 @@ const _otdQ=onThisDay;onThisDay=function(){const live=$('otd');if(!live)return _
  else otdPend=null;
  return r};
 const _svQ=setView;setView=function(){otdPend=null;const b=$('otd');if(b)b.innerHTML='';return _svQ.apply(this,arguments)};
+// Part 3bi – phone: the round shortcut buttons (Add, Search, Spin, Friends, For you, Groove Rewind) all get the same width, so they sit evenly spaced; longer names go onto two lines
+document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:600px){#bar1{justify-content:space-between!important;column-gap:0!important}#bar1>button.g,#bar1 #grBtn button.g,#bar1 .grAll{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important;padding-left:1px!important;padding-right:1px!important;white-space:normal!important;line-height:1.15!important;text-align:center!important;overflow-wrap:anywhere}#bar1 #rotd{flex:1 1 100%!important}}</style>');
 </script>
