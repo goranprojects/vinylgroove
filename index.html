@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 236</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 237</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1596,4 +1596,14 @@ aiPG=function(){$('aiP').classList.remove('on');gcShow()};
 const _arGC=addRelease;addRelease=async function(id,toWant){const had=recs.some(x=>x.id==String(id));const r=await _arGC.apply(this,arguments);try{if(!toWant&&!had&&view=='col'&&recs.some(x=>x.id==String(id))&&cur==String(id)){const o=$('aigOut');if(o)o.innerHTML='';const k=!!localStorage.gkey;
  $('gcNew').innerHTML='<b class="t">✅ ADDED! GRADE IT NOW?</b>Pick the <b>Media</b> and <b>Sleeve</b> grades below'+(k?', or let the AI grade it from photos':'')+'. Then tap <b>Save</b>.'+(k?'<br><button class="icg" onclick="gcShow()">✨ Grade with photos</button>':'')+'<button class="alt" onclick="$(\'mMedia\').focus();$(\'mMedia\').scrollIntoView({block:\'center\',behavior:\'smooth\'})">✍ Grade by hand</button><button class="alt" onclick="$(\'gcNew\').style.display=\'none\'">Later</button>';
  $('gcNew').style.display='block';setTimeout(()=>$('gcW').scrollIntoView({block:'start',behavior:'smooth'}),350)}}catch(e){}return r};
+// Part 3bg – faster "add by photo": the AI reads the photo without long "thinking" (it only needs to read the text), gives up on a slow answer after 30 seconds and tries again, and while a photo is being looked up the background cover fetching pauses so Discogs answers the search straight away
+let aiPrio=0;
+const _apiP=api;api=async function(p){if(aiPrio&&!/^\/database\/search/.test(p)){while(aiPrio)await sleep(500)}return _apiP.apply(this,arguments)};
+const _aiCF=aiCore;aiCore=async function(f){const of=window.fetch;aiPrio=1;
+ window.fetch=async function(u,o){if(typeof u=='string'&&u.includes('generativelanguage.googleapis.com')&&o&&o.body&&/inline_data/.test(o.body)){
+   const b=JSON.parse(o.body),go=async th=>{const c=JSON.parse(JSON.stringify(b));c.generationConfig=c.generationConfig||{};if(th)c.generationConfig.thinkingConfig={thinkingBudget:0};const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);try{return await of(u,{...o,body:JSON.stringify(c),signal:ac.signal})}finally{clearTimeout(tm)}};
+   try{const r=await go(1);if(r.status!=400)return r}catch(e){}
+   try{return await go(0)}catch(e){return new Response('{}',{status:503})}}
+  return of.apply(this,arguments)};
+ try{return await _aiCF.apply(this,arguments)}finally{window.fetch=of;aiPrio=0}};
 </script>
