@@ -331,14 +331,14 @@ function randomPick(){if(view!='col')setView('col');const l=filtered();if(!l.len
 function crT(k){return k<0?'translateY(40px) rotateX(-75deg) scale(.96)':k==0?'translateY(0) rotateX(0deg) scale(1)':`translateY(${-k*20}px) rotateX(10deg) scale(${1-k*.045})`}
 function crateLayout(){const st=document.querySelector('.stage.crate');if(!st)return;const l=shown,keep=new Set(),bx=st.querySelector('.box');
 for(let d=Math.max(0,pos-2);d<=Math.min(l.length-1,pos+7);d++){const r=l.at(d),k=d-pos;keep.add(r.id);let n=st.querySelector(`.it[data-id="${r.id}"]`);
-if(!n){n=document.createElement('div');n.className='it';n.dataset.id=r.id;n.innerHTML=img(r);n.style.transform=crT(k<0?-1:9);n.style.opacity=0;st.insertBefore(n,bx);void n.offsetWidth}else delete n.dataset.gone;
+if(!n){n=document.createElement('div');n.className='it';n.dataset.id=r.id;n.innerHTML=img(r);n.dataset.c=r.cover||'';n.style.transform=crT(k<0?-1:9);n.style.opacity=0;st.insertBefore(n,bx);void n.offsetWidth}else{delete n.dataset.gone;if(n.dataset.c!==(r.cover||'')){n.innerHTML=img(r);n.dataset.c=r.cover||''}}
 n.style.zIndex=k<0?150+k:100-k;n.style.transform=crT(k);n.style.opacity=k<-1?0:k<0?.35:1;n.style.filter=k>0?`brightness(${1-k*.07})`:'none';n.onclick=()=>k==0?act(r.id):move(k)}
 st.querySelectorAll('.it').forEach(n=>{if(!keep.has(n.dataset.id)){n.style.opacity=0;n.dataset.gone=1;setTimeout(()=>{if(n.dataset.gone)n.remove()},950)}})}
 function crateCap(){const f=shown.at(pos),c=$('ccap');if(!f||!c)return;c.innerHTML=`<div class="cap"><b>${f.artist}</b>${f.title}<br><small>${meta(f)}</small></div>${wantBtns(f)}<div class="nav"><button class="alt" onclick="move(-1)">◀</button>${pos+1} / ${shown.length}<button class="alt" onclick="move(1)">▶</button></div>`}
 function flT(k){return k==0?'translateX(0px) translateZ(80px) rotateY(0deg)':`translateX(${k*110+(k>0?60:-60)}px) translateZ(0px) rotateY(${k>0?-55:55}deg)`}
 function flowLayout(){const st=document.querySelector('.stage.flow');if(!st)return;const l=shown,keep=new Set();
 for(let d=Math.max(0,pos-5);d<=Math.min(l.length-1,pos+5);d++){const r=l[d],k=d-pos;keep.add(r.id);let n=st.querySelector(`.it[data-id="${r.id}"]`);
-if(!n){n=document.createElement('div');n.className='it';n.dataset.id=r.id;n.innerHTML=img(r);n.style.transform=flT(k<0?-6:6);n.style.opacity=0;st.appendChild(n);void n.offsetWidth}else delete n.dataset.gone;
+if(!n){n=document.createElement('div');n.className='it';n.dataset.id=r.id;n.innerHTML=img(r);n.dataset.c=r.cover||'';n.style.transform=flT(k<0?-6:6);n.style.opacity=0;st.appendChild(n);void n.offsetWidth}else{delete n.dataset.gone;if(n.dataset.c!==(r.cover||'')){n.innerHTML=img(r);n.dataset.c=r.cover||''}}
 n.style.zIndex=100-Math.abs(k);n.style.transform=flT(k);n.style.opacity=Math.abs(k)>4?0:1;n.onclick=()=>k==0?act(r.id):move(k)}
 st.querySelectorAll('.it').forEach(n=>{if(!keep.has(n.dataset.id)){n.style.opacity=0;n.dataset.gone=1;setTimeout(()=>{if(n.dataset.gone)n.remove()},700)}})}
 function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
@@ -355,8 +355,8 @@ if(M=='list'){V.innerHTML=l.map(r=>`<div class="li" onclick="act('${r.id}')">${i
 if(M=='shelf'){let h='',per=Math.max(8,Math.floor((innerWidth-60)/37));for(let i=0;i<l.length;i+=per){h+='<div class="row">'+l.slice(i,i+per).map(r=>`<div class="spine" title="${r.artist} – ${r.title}" style="background:hsl(${hue(r.artist)},70%,60%)" onclick="act('${r.id}')">${r.artist} – ${r.title}</div>`).join('')+'</div>'}V.innerHTML=h;return}
 const f=l[pos],nav=`<div class="cap"><b>${f.artist}</b>${f.title}<br><small>${meta(f)}</small></div>${wantBtns(f)}<div class="nav"><button class="alt" onclick="move(-1)">◀</button>${pos+1} / ${l.length}<button class="alt" onclick="move(1)">▶</button></div>`;
 let items='';
-if(M=='crate'){V.innerHTML='<div class="stage crate"><div class="box"><span>GROOVEBY</span></div></div><div id="ccap"></div>';crateLayout();crateCap();return}
-else{V.innerHTML='<div class="stage flow"></div><div id="ccap"></div>';flowLayout();crateCap();return}}
+if(M=='crate'){if(!V.querySelector('.stage.crate'))V.innerHTML='<div class="stage crate"><div class="box"><span>GROOVEBY</span></div></div><div id="ccap"></div>';crateLayout();crateCap();return}
+else{if(!V.querySelector('.stage.flow'))V.innerHTML='<div class="stage flow"></div><div id="ccap"></div>';flowLayout();crateCap();return}}
 document.addEventListener('keydown',e=>{if($('modal').style.display=='flex'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;
 const M=$('mode').value;if(M!='crate'&&M!='flow')return;if(e.key=='ArrowLeft')move(-1);if(e.key=='ArrowRight')move(1)});
 let tx=null;document.addEventListener('touchstart',e=>{if(e.target.closest('.stage'))tx=e.touches[0].clientX},{passive:true});
@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 258</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 259</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
