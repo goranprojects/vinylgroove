@@ -355,7 +355,7 @@ if(M=='list'){V.innerHTML=l.map(r=>`<div class="li" onclick="act('${r.id}')">${i
 if(M=='shelf'){let h='',per=Math.max(8,Math.floor((innerWidth-60)/37));for(let i=0;i<l.length;i+=per){h+='<div class="row">'+l.slice(i,i+per).map(r=>`<div class="spine" title="${r.artist} – ${r.title}" style="background:hsl(${hue(r.artist)},70%,60%)" onclick="act('${r.id}')">${r.artist} – ${r.title}</div>`).join('')+'</div>'}V.innerHTML=h;return}
 const f=l[pos],nav=`<div class="cap"><b>${f.artist}</b>${f.title}<br><small>${meta(f)}</small></div>${wantBtns(f)}<div class="nav"><button class="alt" onclick="move(-1)">◀</button>${pos+1} / ${l.length}<button class="alt" onclick="move(1)">▶</button></div>`;
 let items='';
-if(M=='crate'){V.innerHTML='<div class="stage crate"><div class="box"><span>VINYL GROOVE</span></div></div><div id="ccap"></div>';crateLayout();crateCap();return}
+if(M=='crate'){V.innerHTML='<div class="stage crate"><div class="box"><span>GROOVEBY</span></div></div><div id="ccap"></div>';crateLayout();crateCap();return}
 else{V.innerHTML='<div class="stage flow"></div><div id="ccap"></div>';flowLayout();crateCap();return}}
 document.addEventListener('keydown',e=>{if($('modal').style.display=='flex'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;
 const M=$('mode').value;if(M!='crate'&&M!='flow')return;if(e.key=='ArrowLeft')move(-1);if(e.key=='ArrowRight')move(1)});
@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 256</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 257</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
