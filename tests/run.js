@@ -1,0 +1,217 @@
+// Grooveby tests. Run:  node tests/run.js        (all)
+//                       node tests/run.js import  (only tests with "import" in the name)
+// Uses pretend records, a pretend Discogs and a pretend Firebase. Nothing real is read or changed.
+const fs = require('fs'), path = require('path'), assert = require('assert'), crypto = require('crypto');
+let pw; try { pw = require('playwright'); } catch (e) { pw = require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'playwright')); }
+const ROOT = path.join(__dirname, '..'), URL0 = 'https://grooveby.test/', DAY = 864e5;
+const FAKE = fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
+const HTML = fs.readFileSync(process.env.APP || path.join(ROOT, 'index.html'), 'utf8');
+const tests = [], test = (name, opts, fn) => tests.push(typeof opts == 'function' ? { name, opts: {}, fn: opts } : { name, opts, fn });
+const { equal, deepEqual, ok, match } = assert.strict;
+
+// ---------- pretend data ----------
+const rec = (i, x) => ({ id: String(i), artist: 'Artist ' + i, title: 'Album ' + i, label: 'Test Label', format: 'Vinyl', year: 1970 + i % 40, country: 'Ireland', added: '2020-01-01T00:00:00.000Z', genres: ['Rock'], styles: [], cover: 'none', tracks: [], credits: [{ n: 'Pat Example', id: 9, ro: ['Guitar'] }], cx: 1, media: '', sleeve: '', notes: '', plays: [], about: { t: Date.now(), wiki: { x: 'Text.', u: 'https://en.wikipedia.org/wiki/X', l: 'en' } }, ...x });
+const many = (n, x) => Array.from({ length: n }, (_, i) => rec(i + 1, x));
+const csv = ids => 'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes\n' +
+  ids.map(i => `C${i},"Artist, ${i}","Album ""${i}""",Label,LP,,1980,${i},All,2021-05-05 10:00:00,Very Good Plus (VG+),Very Good (VG),`).join('\n') + '\n';
+const release = id => ({ id, title: 'Album ' + id, artists: [{ name: 'Artist ' + id, id: 5 }], labels: [{ name: 'Test Label' }], year: 1985, country: 'Ireland', genres: ['Rock'], styles: [], images: [], tracklist: [{ position: 'A1', title: 'Song One', duration: '3:00' }], extraartists: [{ id: 9, name: 'Pat Example', role: 'Guitar' }] });
+const ME = { uid: 'me', email: 'tester@example.com', displayName: 'Test Person' };
+const online = (P = {}, more = {}) => ({ 'users/me': { name: 'Test Person', username: 'tester', vis: 'friends', ...P }, ...more });
+const cloud = (list, who = 'me', col = 'recs') => Object.fromEntries(list.map(r => [`users/${who}/${col}/${r.id}`, { id: r.id, d: JSON.stringify(r), upd: 1 }]));
+
+// ---------- helpers ----------
+async function open(browser, o) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, viewport: o.phone ? { width: 390, height: 844 } : { width: 1200, height: 850 }, hasTouch: !!o.phone, isMobile: !!o.phone });
+  const errors = [], unexpected = [];
+  await ctx.route('**/*', r => {
+    const u = new URL(r.request().url()), json = (x, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(x) });
+    if (u.origin + '/' == URL0) { if (u.pathname == '/') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: HTML }); const f = path.join(ROOT, path.normalize(u.pathname)); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); }
+    if (u.pathname.includes('/firebasejs/')) return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: /firebase-app\.js/.test(u.pathname) ? FAKE : `export * from '${u.origin}${u.pathname.replace(/firebase-\w+\.js/, 'firebase-app.js')}';` });
+    if (u.host == 'api.discogs.com') {
+      if (o.discogsDown) return json({}, 500);
+      let m; if (m = u.pathname.match(/^\/releases\/(\d+)$/)) return json(release(+m[1]));
+      if (u.pathname == '/database/search') return json({ results: [{ id: 501, title: 'Artist 501 - Album 501', year: '1985', country: 'Ireland', thumb: '', format: ['Vinyl', 'LP'], label: ['Test Label'], catno: 'T1' }], pagination: { items: 1, pages: 1 } });
+      if (u.pathname == '/artists/9') return json({ id: 9, name: 'Pat Example', profile: 'Pat Example is a pretend guitarist.', urls: [], images: [] });
+      return json({}, 404);
+    }
+    if (/wikipedia|wikidata|musicbrainz|itunes|mymemory|generativelanguage|coverartarchive|jsdelivr|gstatic|googleapis/.test(u.host)) return json({}, 404);
+    unexpected.push(u.href); return json({}, 404);
+  });
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000);
+  p.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 300)));
+  p.on('dialog', d => d.accept());
+  const ls = { welcomed: '1', siN: '1', ...(o.fresh ? {} : { gsDone: '1' }), ...(o.recs ? { vinyl: JSON.stringify(o.recs) } : {}), ...(o.wants ? { wants: JSON.stringify(o.wants) } : {}), ...(o.docs ? { fbUid: 'me' } : {}), ...o.ls };
+  if (o.fresh === 'welcome') delete ls.welcomed;
+  await p.addInitScript(({ ls, docs, user }) => {
+    if (!sessionStorage.seeded) { sessionStorage.seeded = 1; for (const k in ls) localStorage[k] = ls[k]; }
+    window.__fake = { docs: docs || {}, user, nextUser: user, authCbs: [], snaps: [], fail: false, writes: 0 };
+  }, { ls, docs: o.docs, user: o.docs ? { ...ME, ...o.user } : null });
+  await p.goto(URL0);
+  await p.waitForFunction(() => typeof visAuto == 'function');
+  if (o.docs) await p.waitForFunction(() => fbReady && fbProf && fbProf.username !== undefined || (fbReady && fbProf && fbProf.name));
+  return { p, ctx, errors, unexpected };
+}
+const until = (p, f, a, ms = 12000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 });
+const upload = (p, sel, name, text) => p.setInputFiles(sel, { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+const count = p => p.evaluate(() => recs.length);
+const saved = p => p.evaluate(() => JSON.parse(localStorage.vinyl || '[]').length);
+const add = (p, id, want = 0) => p.evaluate(([i, w]) => addRelease(i, w), [id, want]);
+
+// ---------- 1. basics ----------
+test('app opens and shows its version', { recs: many(5) }, async ({ p }) => {
+  match(await p.textContent('#appV'), /^Grooveby · version \d+$/);
+  match(await p.textContent('header h1'), /GROOVEBY/); ok(await p.locator('#view').isVisible());
+});
+test('new user sees the welcome and can skip it', { fresh: 'welcome' }, async ({ p }) => {
+  await p.click('#welc .wvSkip'); await p.waitForSelector('#welc', { state: 'detached' });
+  match(await p.textContent('#view'), /Start your collection/); equal(await p.evaluate(() => localStorage.welcomed), '1');
+});
+test('all five views draw the records, crate says GROOVEBY', { recs: many(8) }, async ({ p }) => {
+  for (const m of ['grid', 'crate', 'flow', 'shelf', 'list']) { await p.evaluate(m => { $('mode').value = m; $('mode').onchange(); }, m); ok(await p.evaluate(() => $('view').children.length > 0 && !/Nothing/.test($('view').textContent)), m);
+    if (m == 'crate') match(await p.textContent('#view .stage.crate .box span'), /GROOVEBY/); }
+});
+test('crate and cover flow do not restart when the app refreshes itself', { recs: many(8) }, async ({ p }) => {
+  for (const m of ['crate', 'flow']) equal(await p.evaluate(m => { $('mode').value = m; $('mode').onchange(); const a = $('view').querySelector('.stage'); a.dataset.mark = 1; render(); render(); return $('view').querySelector('.stage') === a && a.isConnected; }, m), true, m);
+});
+test('works at phone size without sideways scrolling', { recs: many(8), phone: true }, async ({ p }) => {
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+});
+
+// ---------- 2. records ----------
+test('search Discogs, add a record, and it is still there after a reload', async ({ p }) => {
+  await p.evaluate(() => { toggleAdd(); $('aq').value = 'Artist 501'; return searchDiscogs(); });
+  match(await p.textContent('#results'), /Album 501/); await add(p, 501);
+  equal(await count(p), 1); await p.reload(); await p.waitForFunction(() => typeof visAuto == 'function');
+  deepEqual(await p.evaluate(() => [recs.length, recs[0].title]), [1, 'Album 501']);
+});
+test('the same record is not added twice', { recs: [rec(501)] }, async ({ p }) => { await add(p, 501); equal(await count(p), 1); });
+test('a Discogs failure adds nothing and loses nothing', { recs: many(3), discogsDown: true }, async ({ p }) => {
+  await p.evaluate(() => addRelease(501, 0).catch(() => {})); equal(await count(p), 3); equal(await saved(p), 3);
+});
+test('grades and notes are saved', { recs: many(3) }, async ({ p }) => {
+  await p.evaluate(() => openModal('2')); await p.evaluate(() => { $('mMedia').value = 'Near Mint (NM or M-)'; $('mNotes').value = 'Lovely'; saveModal(); });
+  deepEqual(await p.evaluate(() => { const r = JSON.parse(localStorage.vinyl).find(x => x.id == '2'); return [r.media, r.notes]; }), ['Near Mint (NM or M-)', 'Lovely']);
+});
+test('delete removes only that record', { recs: many(3) }, async ({ p }) => {
+  await p.evaluate(() => delRec('2')); deepEqual(await p.evaluate(() => JSON.parse(localStorage.vinyl).map(r => r.id)), ['1', '3']);
+});
+test('wantlist: add, then move to the collection', async ({ p }) => {
+  await add(p, 501, 1); deepEqual(await p.evaluate(() => [recs.length, wants.length]), [0, 1]);
+  await p.evaluate(() => gotIt('501')); deepEqual(await p.evaluate(() => [recs.length, wants.length, recs[0].got]), [1, 0, 'new']);
+});
+test('tap a name under WHO PLAYED ON IT shows the person card', { recs: many(3) }, async ({ p }) => {
+  await p.evaluate(() => openModal('1')); await p.evaluate(() => { $('crd').open = true; document.querySelector('#credits .cr>b.pn').click(); });
+  await until(p, () => /pretend guitarist/.test((document.querySelector('.pnC') || {}).textContent || ''));
+});
+
+// ---------- 3. import, backup, restore ----------
+test('Discogs import adds new records and updates old ones', { recs: [rec(1)] }, async ({ p }) => {
+  await upload(p, '#csv', 'c.csv', csv([1, 2, 3])); await until(p, () => recs.length == 3);
+  deepEqual(await p.evaluate(() => [recs[1].artist, recs[1].title, recs[1].media, recs[1].got, recs[0].media]), ['Artist, 2', 'Album "2"', 'Very Good Plus (VG+)', 'old', 'Very Good Plus (VG+)']);
+});
+test('backup then restore brings everything back', { recs: many(4, { notes: 'keep me' }), wants: [rec(99)] }, async ({ p }) => {
+  const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => backup())]); const text = fs.readFileSync(await d.path(), 'utf8');
+  match(d.suggestedFilename(), /^grooveby-backup-.*\.json$/); await p.evaluate(() => { recs = []; wants = []; save(); });
+  await upload(p, '#rf', 'b.json', text); await until(p, () => recs.length == 4);
+  deepEqual(await p.evaluate(() => [wants.length, recs[3].notes]), [1, 'keep me']);
+});
+test('a wrong backup file changes nothing', { recs: many(3) }, async ({ p }) => { await upload(p, '#rf', 'x.json', '{"hello":1}'); await p.waitForTimeout(400); equal(await count(p), 3); });
+
+// ---------- 4. the 50 free limit ----------
+const LIM = { gbLimTest: '1' };
+test('limit is switched OFF: record 51 can be added', { recs: many(50) }, async ({ p }) => { await add(p, 501); equal(await count(p), 51); });
+test('limit on: item 50 is allowed, item 51 shows the unlock screen', { recs: many(49), ls: LIM }, async ({ p }) => {
+  await add(p, 501); equal(await count(p), 50); await add(p, 502); equal(await count(p), 50); match(await p.textContent('#limBox'), /Unlock/);
+});
+test('limit on: records, CDs and cassettes count together, wantlist does not', { recs: [...many(20), ...many(50).slice(20, 40).map(r => ({ ...r, format: 'CD' })), ...many(50).slice(40).map(r => ({ ...r, format: 'Cassette' }))], ls: LIM }, async ({ p }) => {
+  await add(p, 501); equal(await count(p), 50); await add(p, 502, 1); equal(await p.evaluate(() => wants.length), 1);
+  await p.evaluate(() => gotIt('502')); deepEqual(await p.evaluate(() => [recs.length, wants.length]), [50, 1]);
+});
+test('limit on: a big import stops at 50', { recs: many(10), ls: LIM }, async ({ p }) => { await upload(p, '#csv', 'c.csv', csv(Array.from({ length: 80 }, (_, i) => 1000 + i))); await until(p, () => recs.length > 10); await p.waitForTimeout(300); equal(await count(p), 50); equal(await saved(p), 50); });
+test('limit on: a big backup restores only 50', { ls: LIM }, async ({ p }) => { await upload(p, '#rf', 'b.json', JSON.stringify({ recs: many(80), wants: [] })); await until(p, () => recs.length > 0); equal(await saved(p), 50); });
+test('limit on: someone already over 50 keeps every record', { recs: many(70), ls: LIM }, async ({ p }) => { await p.evaluate(() => save()); equal(await saved(p), 70); });
+test('menu sign: Free, X of 50, and Full version', { recs: many(12) }, async ({ p }) => {
+  const sign = async re => until(p, s => new RegExp(s).test(($('limV') || {}).textContent || ''), re);
+  await sign('Free version · 12 items'); await p.evaluate(() => localStorage.gbLimTest = '1'); await sign('12 of 50 used'); await p.evaluate(() => localStorage.gbUnlock = '1'); await sign('Full version');
+});
+// Uses a pretend owner email, so no real address is written in this public file.
+test('owner account is unlocked when signed in, other accounts are not', { recs: many(50), ls: LIM, docs: online({}, cloud(many(50))) }, async ({ p }) => {
+  await p.waitForTimeout(2000); equal(await p.evaluate(() => limUnl()), false);
+  await p.evaluate(h => { LIM_OWN.push(h); limOwnE = null; }, crypto.createHash('sha256').update(ME.email).digest('hex'));
+  await until(p, () => limUnl()); await add(p, 501); equal(await count(p), 51);
+  await p.evaluate(() => __fake.signIn(null)); await until(p, () => !limUnl());
+});
+
+// ---------- 5. getting started ----------
+test('new user: added records count as "Had it for years"', { fresh: true }, async ({ p }) => {
+  await until(p, () => $('gsBan').style.display == 'block'); await add(p, 501); equal(await p.evaluate(() => recs[0].got), 'old');
+  await p.evaluate(() => { closeModal(); gsDone(); }); await add(p, 502); equal(await p.evaluate(() => recs[1].got), 'new');
+});
+test('getting started ends by itself after 2 weeks', { fresh: true, ls: { gsStart: String(Date.now() - 15 * DAY) } }, async ({ p }) => { equal(await p.evaluate(() => gsOn()), false); await add(p, 501); equal(await p.evaluate(() => recs[0].got), 'new'); });
+test('"When did you get it?" choice is saved', { recs: many(3) }, async ({ p }) => { await p.evaluate(() => openModal('1')); await p.selectOption('#mGot', 'year'); equal(await p.evaluate(() => JSON.parse(localStorage.vinyl)[0].got), 'year'); });
+
+// ---------- 6. online sync ----------
+test('sign in with Google sends records online', { recs: many(3) }, async ({ p }) => {
+  await p.evaluate(u => { __fake.nextUser = u; return acGoogle(); }, ME); await until(p, () => __fake.list && __fake.list('users/me/recs').length == 3);
+});
+test('a second device gets the online records', { docs: online({}, cloud(many(6))) }, async ({ p }) => { await until(p, () => recs.length == 6); equal(await saved(p), 6); });
+test('a change on another device arrives here', { recs: many(2), docs: online({}, cloud(many(2))) }, async ({ p }) => {
+  await until(p, () => fbState == 'ok'); await p.evaluate(r => __fake.put('users/me/recs/7', { id: '7', d: JSON.stringify(r), upd: Date.now() }), rec(7)); await until(p, () => recs.some(r => r.id == '7'));
+});
+test('a deleted record is deleted online too', { docs: online({}, cloud(many(3))) }, async ({ p }) => { await until(p, () => recs.length == 3); await p.evaluate(() => delRec('2')); await until(p, () => __fake.docs['users/me/recs/2'].del === true); equal(await count(p), 2); });
+test('when online saving fails, records stay safe on the device', { recs: many(2), docs: online({}, cloud(many(2))) }, async ({ p }) => {
+  await until(p, () => fbState == 'ok'); await p.evaluate(() => { __fake.fail = true; }); await add(p, 501); await until(p, () => fbState == 'err'); equal(await saved(p), 3);
+  await p.evaluate(() => { __fake.fail = false; fbQueue(); }); await until(p, () => !!__fake.docs['users/me/recs/501']);
+});
+test('signing out keeps the records on the device', { docs: online({}, cloud(many(3))) }, async ({ p }) => { await until(p, () => recs.length == 3); await p.evaluate(() => acOut()); equal(await saved(p), 3); });
+
+// ---------- 7. friends and privacy ----------
+const PRIV = many(2, { notes: 'SECRET NOTE', story: 'SECRET STORY', lent: 'SECRET FRIEND', lentOn: '2026-01-01', where: 'SECRET SHOP' });
+test('friends never get notes, stories, shops or lending names', { recs: PRIV, docs: online({}, cloud(PRIV)) }, async ({ p }) => {
+  await until(p, () => __fake.list('users/me/shelf').length == 2); ok(!/SECRET/.test(await p.evaluate(() => JSON.stringify(__fake.list('users/me/shelf').concat(__fake.list('users/me/events'))))));
+});
+test('private: nothing is shared, and switching to private removes what was', { recs: many(2), docs: online({}, cloud(many(2))) }, async ({ p }) => {
+  await until(p, () => __fake.list('users/me/shelf').length == 2); await p.evaluate(() => pfVis('private')); await until(p, () => __fake.list('users/me/shelf').length == 0);
+});
+test('new accounts with a username start as Friends', { docs: { 'users/me': { name: 'Test Person' } } }, async ({ p }) => {
+  await p.evaluate(() => visAuto()); await p.evaluate(() => pfSet({ username: 'tester' })); await p.evaluate(() => visAuto()); await until(p, () => __fake.docs['users/me'].vis == 'friends');
+});
+const FOL = { 'users/me/followers/ann': { at: Date.now() - 1000, name: 'Ann', username: 'ann' } };
+for (const [label, sel, vis] of [['Yes, friends only', 'visAns(1)', 'friends'], ['Keep private', 'visAns(0)', 'private']])
+  test(`private user is asked once at first follower: ${label}`, { docs: online({ vis: 'private' }, FOL) }, async ({ p }) => {
+    await p.click(`#vaBox button[onclick="${sel}"]`); await p.waitForTimeout(300); equal(await p.evaluate(() => __fake.docs['users/me'].vis), vis);
+    await p.evaluate(() => { vaChecked = ''; return visAuto(); }); equal(await p.locator('#vaBox').count(), 0);
+  });
+const ANN = [rec(1, { genres: ['Jazz'], year: 1965, country: 'UK', media: 'Mint (M)' }), rec(2, { year: 1975 }), rec(3, { year: 1985 })];
+const FRIEND = { 'users/ann': { name: 'Ann', username: 'ann', vis: 'public' }, 'users/me/following/ann': { at: 1, name: 'Ann', username: 'ann' }, ...cloud(ANN, 'ann', 'shelf') };
+test('friend\'s collection: filters and sorting', { recs: [rec(2)], docs: online({}, { ...cloud([rec(2)]), ...FRIEND }) }, async ({ p }) => {
+  await p.evaluate(() => frView('ann')); const shows = () => p.textContent('#frFlI span'); match(await shows(), /3 of 3/);
+  for (const [k, v, n] of [['gen', 'Jazz', 1], ['dec', '1970s', 1], ['ctry', 'UK', 1], ['gr', 'M', 1], ['own', 'no', 2], ['own', 'yes', 1]]) { await p.evaluate(([k, v]) => { FRV.fl = { [k]: v }; frGrid(); }, [k, v]); match(await shows(), new RegExp(`Showing ${n} of 3`), k + '=' + v); }
+  await p.evaluate(() => { FRV.fl = { sort: 'new' }; frGrid(); }); match(await p.locator('#frG .fc').first().textContent(), /Album 3/);
+});
+test('a private friend\'s collection stays hidden', { docs: online({}, { 'users/ann': { name: 'Ann', username: 'ann', vis: 'private' } }) }, async ({ p }) => { await p.evaluate(() => frView('ann')); match(await p.textContent('#frOv'), /collection is private/); });
+
+// ---------- 8. notifications ----------
+test('bell shows only when something is new, and hides after you check it', { docs: online({}, { ...FOL, ...FRIEND, 'users/ann/events/1': { t: 'add', id: '3', artist: 'Artist 3', title: 'Album 3', at: Date.now() - 5000 } }) }, async ({ p }) => {
+  await until(p, () => $('ntBtn').style.display == 'inline-block'); equal(await p.textContent('#ntBtn b'), '2');
+  await p.evaluate(() => ntOpen()); match(await p.textContent('#ntBox'), /started following you/); match(await p.textContent('#ntBox'), /added Artist 3 – Album 3/);
+  await p.evaluate(() => ntOpen()); await p.evaluate(() => ntCheck()); equal(await p.locator('#ntBtn').isVisible(), false);
+});
+test('no news: no bell', { docs: online() }, async ({ p }) => { await p.evaluate(() => ntCheck()); equal(await p.locator('#ntBtn').isVisible(), false); });
+const ev = p => p.evaluate(() => __fake.list('users/me/events').map(e => e.t));
+test('a newly bought record tells friends once', { docs: online() }, async ({ p }) => { await add(p, 501); await until(p, () => __fake.list('users/me/events').length > 0); await p.waitForTimeout(3500); deepEqual(await ev(p), ['add']); });
+test('getting started: added records do not tell friends', { fresh: true, ls: { gsStart: String(Date.now()) }, docs: online() }, async ({ p }) => { await add(p, 501); await until(p, () => __fake.list('users/me/shelf').length == 1); await p.waitForTimeout(3500); deepEqual(await ev(p), []); });
+test('an import of 120 records sends one notification', { docs: online() }, async ({ p }) => {
+  await upload(p, '#csv', 'c.csv', csv(Array.from({ length: 120 }, (_, i) => 1000 + i)).replace(/2021-05-05 10:00:00/g, new Date().toISOString())); await until(p, () => __fake.list('users/me/shelf').length == 120 && __fake.list('users/me/events').length > 0);
+  await p.waitForTimeout(3500); deepEqual(await p.evaluate(() => __fake.list('users/me/events').map(e => [e.t, e.n])), [['import', 120]]);
+});
+
+// ---------- run ----------
+(async () => {
+  const want = process.argv.slice(2).join(' ').toLowerCase(), list = tests.filter(t => t.name.toLowerCase().includes(want)), bad = [], queue = [...list];
+  if (!list.length) { console.log('No test matches "' + want + '"'); process.exit(1); }
+  const browser = await pw.chromium.launch();
+  const worker = async () => { for (let t; t = queue.shift();) { let s; try { s = await open(browser, t.opts); await t.fn(s); deepEqual(s.errors, [], 'the app reported an error'); deepEqual(s.unexpected, [], 'the app contacted an unknown website'); console.log('✅ ' + t.name); } catch (e) { bad.push(t.name); console.log('❌ ' + t.name + '\n   ' + String(e.message).slice(0, 700).replace(/\n/g, '\n   ') + (s && s.errors.length ? '\n   page: ' + s.errors[0] : '')); } if (s) await s.ctx.close(); } };
+  await Promise.all([worker(), worker(), worker()]); await browser.close();
+  console.log(`\n${list.length - bad.length} of ${list.length} passed`); process.exit(bad.length ? 1 : 0);
+})();
