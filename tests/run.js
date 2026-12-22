@@ -29,12 +29,13 @@ async function open(browser, o) {
     if (u.pathname.includes('/firebasejs/')) return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: /firebase-app\.js/.test(u.pathname) ? FAKE : `export * from '${u.origin}${u.pathname.replace(/firebase-\w+\.js/, 'firebase-app.js')}';` });
     if (u.host == 'api.discogs.com') {
       if (o.discogsDown) return json({}, 500);
+      if (o.discogs) return json(o.discogs(u.pathname));
       let m; if (m = u.pathname.match(/^\/releases\/(\d+)$/)) return json(release(+m[1]));
       if (u.pathname == '/database/search') return json({ results: [{ id: 501, title: 'Artist 501 - Album 501', year: '1985', country: 'Ireland', thumb: '', format: ['Vinyl', 'LP'], label: ['Test Label'], catno: 'T1' }], pagination: { items: 1, pages: 1 } });
       if (u.pathname == '/artists/9') return json({ id: 9, name: 'Pat Example', profile: 'Pat Example is a pretend guitarist.', urls: [], images: [] });
       return json({}, 404);
     }
-    if (/wikipedia|wikidata|musicbrainz|itunes|mymemory|generativelanguage|coverartarchive|jsdelivr|gstatic|googleapis/.test(u.host)) return json({}, 404);
+    if (/wikipedia|wikidata|musicbrainz|itunes|mymemory|generativelanguage|coverartarchive|jsdelivr|gstatic|googleapis|googleusercontent/.test(u.host)) return json({}, 404);
     unexpected.push(u.href); return json({}, 404);
   });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
@@ -132,7 +133,7 @@ test('limit on: a big backup restores only 50', { ls: LIM }, async ({ p }) => { 
 test('limit on: someone already over 50 keeps every record', { recs: many(70), ls: LIM }, async ({ p }) => { await p.evaluate(() => save()); equal(await saved(p), 70); });
 test('menu sign: Free, X of 50, and Full version', { recs: many(12) }, async ({ p }) => {
   const sign = async re => until(p, s => new RegExp(s).test(($('limV') || {}).textContent || ''), re);
-  await sign('Free version · 12 items'); await p.evaluate(() => localStorage.gbLimTest = '1'); await sign('12 of 50 used'); await p.evaluate(() => localStorage.gbUnlock = '1'); await sign('Full version');
+  await sign('Free version · 12 items'); await p.evaluate(() => localStorage.gbLimTest = '1'); await sign('12 of 50 used'); await p.evaluate(() => { limOwnE = ''; limOwnOK = true; }); await sign('Full version');
 });
 // Uses a pretend owner email, so no real address is written in this public file.
 test('owner account is unlocked when signed in, other accounts are not', { recs: many(50), ls: LIM, docs: online({}, cloud(many(50))) }, async ({ p }) => {
@@ -204,6 +205,38 @@ test('getting started: added records do not tell friends', { fresh: true, ls: { 
 test('an import of 120 records sends one notification', { docs: online() }, async ({ p }) => {
   await upload(p, '#csv', 'c.csv', csv(Array.from({ length: 120 }, (_, i) => 1000 + i)).replace(/2021-05-05 10:00:00/g, new Date().toISOString())); await until(p, () => __fake.list('users/me/shelf').length == 120 && __fake.list('users/me/events').length > 0);
   await p.waitForTimeout(3500); deepEqual(await p.evaluate(() => __fake.list('users/me/events').map(e => [e.t, e.n])), [['import', 120]]);
+});
+
+// ---------- 9. security ----------
+const BAD = `x" onerror="window.HIT=1" y='<img src=x onerror="window.HIT=1">');window.HIT=1;('`, BADURL = 'https://a.googleusercontent.com/' + BAD;
+const notHit = async p => { await p.waitForTimeout(500); equal(await p.evaluate(() => window.HIT), undefined, 'pretend harmful code ran'); };
+const poke = p => p.evaluate(() => { for (const e of document.querySelectorAll('#frOv [onclick],#frOv img,#ntBox [onclick]')) if (/HIT/.test(e.getAttribute('onclick') || '') || e.hasAttribute('onerror')) window.HIT = 'found in page'; });
+for (const [kind, photo] of [['picture link', BADURL], ['plain text', BAD]])
+  test(`harmful code from other people cannot run (${kind})`, { recs: [rec(2)], docs: online({}, {
+    'users/ann': { name: BAD, username: BAD, vis: 'public', photo, count: BAD, wcount: BAD }, 'usernames/ann': { uid: 'ann' },
+    'users/me/followers/ann': { at: Date.now() - 1000, name: BAD, username: BAD, photo }, 'users/me/following/ann': { at: 1, name: BAD, username: BAD, photo },
+    'users/ann/events/1': { t: 'add', id: BAD, artist: BAD, title: BAD, cover: photo, at: Date.now() - 5000 }, 'users/ann/events/2': { t: 'import', n: BAD, at: Date.now() - 4000 },
+    'users/ann/shelf/1': { id: '1', d: JSON.stringify(rec(1, { artist: BAD, title: BAD, cover: photo, label: BAD, genres: [BAD], country: BAD, media: BAD, year: BAD })) } }) }, async ({ p }) => {
+    await until(p, () => NT.length == 3); await p.evaluate(() => ntOpen()); await poke(p); await notHit(p);
+    await p.evaluate(() => frOpen()); await p.waitForTimeout(400); await poke(p); await notHit(p);
+    await p.evaluate(() => { $('frQ').value = 'ann'; return frFind(); }); await poke(p); await notHit(p);
+    await p.evaluate(() => frView('ann')); await poke(p); await p.evaluate(() => frRec(0)); await notHit(p);
+    await p.evaluate(() => invCard('ann', 'ann')); await poke(p); await notHit(p);
+  });
+test('harmful code in Discogs data cannot run', { discogs: path => path == '/database/search' ? { results: [{ id: 501, title: BAD, year: BAD, country: BAD, thumb: BAD, format: [BAD], label: [BAD], catno: BAD }], pagination: { items: 1, pages: 1 } } : { ...release(501), title: BAD, artists: [{ name: BAD, id: 5 }], notes: BAD, profile: BAD, country: BAD, images: [{ type: 'primary', uri: BADURL }], tracklist: [{ position: BAD, title: BAD, duration: BAD, extraartists: [{ id: 9, name: BAD, role: BAD }] }] } }, async ({ p }) => {
+  await p.evaluate(() => { toggleAdd(); $('aq').value = 'x'; return searchDiscogs(); }); await notHit(p); await add(p, 501); equal(await count(p), 1);
+  for (const m of ['grid', 'crate', 'flow', 'shelf', 'list']) { await p.evaluate(m => { closeModal(); $('mode').value = m; $('mode').onchange(); }, m); await notHit(p); }
+  await p.evaluate(() => { bgFew = () => {}; setView('stats'); }); await notHit(p);
+});
+test('harmful code in a backup file cannot run', async ({ p }) => {
+  await upload(p, '#rf', 'b.json', JSON.stringify({ recs: [rec(1, { id: BAD, artist: BAD, title: BAD, cover: BAD, label: BAD, tracks: [{ p: BAD, t: BAD, d: BAD }] }), rec(2)], wants: [] }));
+  await until(p, () => recs.length == 2); await p.evaluate(() => openModal(recs[0].id)); await notHit(p);
+});
+test('normal names with quotes still look right', { recs: [rec(1, { artist: "Guns N' Roses", title: '"Heroes" 12"' })], docs: online({ name: "Pat O'Neill" }, cloud([rec(1, { artist: "Guns N' Roses", title: '"Heroes" 12"' })])) }, async ({ p }) => {
+  match(await p.innerText('#view'), /Guns N' Roses/i); match(await p.innerText('#view'), /"Heroes" 12"/i); equal(await p.evaluate(() => fbProf.name), "Pat O'Neill");
+});
+test('tapping the version line does not unlock the app, and an old unlock is removed', { ls: { ...LIM, gbUnlock: '1' } }, async ({ p }) => {
+  equal(await p.evaluate(() => { for (let i = 0; i < 20; i++) $('appV').click(); return limUnl(); }), false); equal(await p.evaluate(() => localStorage.gbUnlock), undefined);
 });
 
 // ---------- run ----------

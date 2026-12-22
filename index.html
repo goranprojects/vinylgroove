@@ -169,7 +169,14 @@ const GRADES=['Mint (M)','Near Mint (NM or M-)','Very Good Plus (VG+)','Very Goo
 const SLEEVE=GRADES.concat(['Generic','Not Graded','No Cover']);
 let recs=JSON.parse(localStorage.vinyl||'[]'),wants=JSON.parse(localStorage.wants||'[]'),cur=null,view='col',pos=0,shown=[];const $=id=>document.getElementById(id);
 localStorage.removeItem('lang');function WLS(){return ['en','hr','sr','sh','bs','sl','mk']}
-const fix=r=>{if(/\s\(\d+\)|\*/.test(r.artist||'')){r.artist0=r.artist0||r.artist;r.artist=r.artist.replace(/\s*\(\d+\)/g,'').replace(/\*/g,'').trim()}r.media=r.media||'';r.sleeve=r.sleeve||'';r.notes=r.notes||'';r.plays=r.plays||[];r.genres=r.genres||[];r.styles=r.styles||[];r.added=r.added||''};recs.forEach(fix);wants.forEach(fix);
+// Safety: text and picture links that come from other people or other websites can never act as code
+function sfT(s){if(/^https?:\/\//i.test(s))return s.replace(/[<>"'`\\\s]/g,c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0'));return s.replace(/</g,'‹')}
+function sfD(x,o,k){if(typeof x=='string'){if(k=='notes'||k=='story')return x;let s=x;if(/^(cover|photo|uri|uri150|thumb|cover_image)$/.test(k||'')&&s&&s!='none'&&!/^(https:\/\/|data:image\/(png|jpe?g|webp|gif);base64,[\w+\/=]+$)/i.test(s))return '';s=sfT(s);if(o){if(k=='photo'&&!/^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(s))return '';if(!/^(https:|data:image)/i.test(s))s=s.replace(/"/g,'”').replace(/['`]/g,'’').replace(/\\/g,'')}return s}
+if(Array.isArray(x))return x.map(v=>sfD(v,o,k));if(x&&typeof x=='object'&&Object.getPrototypeOf(x)===Object.prototype){const r={};for(const q in x)r[o?q.replace(/[<>"'`]/g,''):q]=sfD(x[q],o,q);return r}return x}
+function sfO(x){if(x&&typeof x.d=='string'){let d;try{d=JSON.parse(x.d)}catch(e){d={}}return Object.assign(sfD(Object.assign({},x,{d:''}),1),{d:JSON.stringify(sfD(d,1))})}return sfD(x,1)}
+(()=>{const j=Response.prototype.json;Response.prototype.json=async function(){const d=await j.call(this);return /^https:\/\/([\w-]+\.)*(discogs\.com|musicbrainz\.org|wikipedia\.org|wikidata\.org|itunes\.apple\.com|mymemory\.translated\.net)\//.test(this.url)?sfD(d):d}})();
+function sfR(r){for(const k of ['artist','title','label','format','country','artist0'])if(typeof r[k]=='string'&&r[k].includes('<'))r[k]=r[k].replace(/</g,'‹');if(/['"<>()`\\\s]/.test(r.id))r.id=String(r.id).replace(/['"<>()`\\\s]/g,'');if(r.cover&&/["<>]/.test(r.cover))r.cover=sfT(String(r.cover))}
+const fix=r=>{sfR(r);if(/\s\(\d+\)|\*/.test(r.artist||'')){r.artist0=r.artist0||r.artist;r.artist=r.artist.replace(/\s*\(\d+\)/g,'').replace(/\*/g,'').trim()}r.media=r.media||'';r.sleeve=r.sleeve||'';r.notes=r.notes||'';r.plays=r.plays||[];r.genres=r.genres||[];r.styles=r.styles||[];r.added=r.added||''};recs.forEach(fix);wants.forEach(fix);
 $('token').value=localStorage.dtoken||'';setTimeout(()=>{showROTD();onThisDay();factFeed();credFeed();grB();tokStat();},0);$('mode').value=localStorage.mode||'grid';
 function setTheme(t){if(!['plum','orange','green','paper','sage'].includes(t))t='plum';document.body.className=t=='plum'?'':(t=='paper'||t=='sage'?'lt':'dk')+' th-'+t;localStorage.theme=t;$('theme').value=t}
 setTheme(localStorage.theme||'plum');
@@ -231,7 +238,7 @@ async function coverOf(d){const im=d.images||[],p=im.find(i=>i.type=='primary')|
 if(d.master_id){try{await sleep(1100);const m=await api('/masters/'+d.master_id);const mi=m.images||[],q=mi.find(i=>i.type=='primary')||mi[0];if(q)return q.uri||q.uri150}catch(e){}}return 'none'}
 function backup(){const b=new Blob([JSON.stringify({app:'blackgold',v:1,date:new Date().toISOString(),recs,wants,exyu:getXY()})],{type:'application/json'});
 const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='grooveby-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();msg('Backup saved to your Downloads')}
-function restore(f){if(!f)return;const rd=new FileReader();rd.onload=e=>{try{const d=JSON.parse(e.target.result);if(!d.recs)throw 0;
+function restore(f){if(!f)return;const rd=new FileReader();rd.onload=e=>{try{const d=JSON.parse(e.target.result);if(!d.recs)throw 0;d.recs=sfD(d.recs);d.wants=sfD(d.wants||[]);
 if(!confirm('Replace the collection on this device with the backup ('+d.recs.length+' records)?'))return;recs=d.recs;if(typeof limActive=='function'&&limActive()&&recs.length>FREE_N){recs=recs.slice(0,FREE_N);setTimeout(limShow,600)}wants=d.wants||[];if(d.exyu)localStorage.exyu=JSON.stringify(d.exyu);recs.forEach(fix);wants.forEach(fix);
 save();fillFilters();render();onThisDay();msg('Restored '+recs.length+' records')}catch(x){alert('That is not a Grooveby backup file')}};rd.readAsText(f)}
 function mem(r){const s=(r.story||r.notes||'').trim().replace(/\s+/g,' ').replace(/</g,'&lt;');return s.length>140?s.slice(0,137)+'…':s}
@@ -289,7 +296,7 @@ function toggleXY(){}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('modal').style.display=='flex')saveModal();$('settings').classList.remove('on');$('dots').classList.remove('open')}});
 function toggleSet(){const s=$('settings');if(view=='stats')setView('col');s.classList.toggle('on');$('dots').classList.toggle('open',s.classList.contains('on'));s.style.top=($('dots').getBoundingClientRect().bottom+scrollY+6)+'px'}
 document.addEventListener('click',e=>{if(!e.target.closest('#settings,#dots')){$('settings').classList.remove('on');$('dots').classList.remove('open')}});
-function clean(t){return (t||'').replace(/</g,'&lt;').replace(/\[(a|l|m|r)=([^\]]+)\]/g,'$2').replace(/\[(a|l|m|r)\d+\]/g,'').replace(/\[url=[^\]]+\]([^\[]*)\[\/url\]/g,'$1').replace(/\[\/?[biu]\]/g,'').trim()}
+function clean(t){return String(t||'').replace(/</g,'&lt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\[(a|l|m|r)=([^\]]+)\]/g,'$2').replace(/\[(a|l|m|r)\d+\]/g,'').replace(/\[url=[^\]]+\]([^\[]*)\[\/url\]/g,'$1').replace(/\[\/?[biu]\]/g,'').trim()}
 const LAT={а:'a',б:'b',в:'v',г:'g',д:'d',ђ:'đ',е:'e',ж:'ž',з:'z',и:'i',ј:'j',к:'k',л:'l',љ:'lj',м:'m',н:'n',њ:'nj',о:'o',п:'p',р:'r',с:'s',т:'t',ћ:'ć',у:'u',ф:'f',х:'h',ц:'c',ч:'č',џ:'dž',ш:'š',ѓ:'đ',ќ:'ć',ѕ:'dz',й:'j',ы:'y',э:'e',ю:'ju',я:'ja',ь:'',ъ:''};
 function lat(s){return (s||'').replace(/[\u0400-\u04FF]/g,c=>{const l=c.toLowerCase(),v=LAT[l];if(v==null)return c;return c!=l&&v?v[0].toUpperCase()+v.slice(1):v})}
 async function tr(t,src){const j=await (await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(t)}&langpair=${src}|en`)).json();if(j.responseStatus!=200)throw 0;return j.responseData.translatedText+' '}
@@ -352,7 +359,7 @@ if(!$('status').textContent.startsWith('Fetching')){const F=$('fType').value,T=l
 const V=$('view');V.className=M;if(!l.length){V.innerHTML='<p style="padding:18px;font-family:Arial">Nothing here yet.</p>';return}
 if(M=='grid'){V.innerHTML=l.map(r=>`<div class="card" onclick="act('${r.id}')">${img(r)}<div class="info"><b>${r.artist}</b>${r.title}<br>${mtype(r)} · ${r.year||''} · ${r.genres.join(', ')}<br>${r.media?`<span class="grade">${short(r.media)} / ${short(r.sleeve)||'–'}</span>`:''}${r.lent?`<span class="lent">📤 ${r.lent}</span>`:''}${view=='col'&&inWant(r)?'<span class="lent" style="cursor:pointer" onclick="event.stopPropagation();goWant('+r.id+')">⚠ STILL ON WANTLIST ›</span>':''}</div>${wantBtns(r)}</div>`).join('');return}
 if(M=='list'){V.innerHTML=l.map(r=>`<div class="li" onclick="act('${r.id}')">${img(r)}<div><b>${r.artist}</b><br>${r.title}</div><div class="m">${meta(r)}</div>${wantBtns(r)}</div>`).join('');return}
-if(M=='shelf'){let h='',per=Math.max(8,Math.floor((innerWidth-60)/37));for(let i=0;i<l.length;i+=per){h+='<div class="row">'+l.slice(i,i+per).map(r=>`<div class="spine" title="${r.artist} – ${r.title}" style="background:hsl(${hue(r.artist)},70%,60%)" onclick="act('${r.id}')">${r.artist} – ${r.title}</div>`).join('')+'</div>'}V.innerHTML=h;return}
+if(M=='shelf'){let h='',per=Math.max(8,Math.floor((innerWidth-60)/37));for(let i=0;i<l.length;i+=per){h+='<div class="row">'+l.slice(i,i+per).map(r=>`<div class="spine" title="${clean(r.artist)} – ${clean(r.title)}" style="background:hsl(${hue(r.artist)},70%,60%)" onclick="act('${r.id}')">${r.artist} – ${r.title}</div>`).join('')+'</div>'}V.innerHTML=h;return}
 const f=l[pos],nav=`<div class="cap"><b>${f.artist}</b>${f.title}<br><small>${meta(f)}</small></div>${wantBtns(f)}<div class="nav"><button class="alt" onclick="move(-1)">◀</button>${pos+1} / ${l.length}<button class="alt" onclick="move(1)">▶</button></div>`;
 let items='';
 if(M=='crate'){if(!V.querySelector('.stage.crate'))V.innerHTML='<div class="stage crate"><div class="box"><span>GROOVEBY</span></div></div><div id="ccap"></div>';crateLayout();crateCap();return}
@@ -735,7 +742,11 @@ $('xyBtn').parentNode.insertAdjacentHTML('beforeend','<button class="alt" id="sh
 const FBU='https://www.gstatic.com/firebasejs/13.5.1/',FBC={apiKey:'AIzaSyDosgvOVEcr3I_Rhy-qJO2xwFbym3sdJW0',authDomain:'grooveby.firebaseapp.com',projectId:'grooveby',storageBucket:'grooveby.firebasestorage.app',messagingSenderId:'538248693535',appId:'1:538248693535:web:25ed93535d8dc1f679122a'};
 let FB=null,fbLoading=null,fbUser=null,fbUnsub=[],fbReady=false,fbFirst={},fbPushT=null,fbBusy=false,fbAgain=false,fbState='';
 let fbSeen=(()=>{try{return JSON.parse(localStorage.fbSeen||'')}catch(e){return null}})()||{uid:'',recs:{},wants:{}};
-function fbLoad(){if(FB)return Promise.resolve(FB);if(!fbLoading)fbLoading=Promise.all(['app','auth','firestore'].map(n=>import(FBU+'firebase-'+n+'.js'))).then(([a,A,F])=>{const app=a.initializeApp(FBC);FB={A,F,auth:A.getAuth(app),db:F.getFirestore(app)};A.onAuthStateChanged(FB.auth,fbAuth);return FB}).catch(e=>{fbLoading=null;throw e});return fbLoading}
+// everything read from the online database is made safe, except your own records and profile
+function sfF(F){const own=p=>{const u=FB&&FB.auth.currentUser&&FB.auth.currentUser.uid||fbUser&&fbUser.uid;return !!u&&(p=='users/'+u||p.startsWith('users/'+u+'/recs/')||p.startsWith('users/'+u+'/wants/'))},
+ S=s=>({id:s.id,ref:s.ref,metadata:s.metadata,exists:()=>s.exists(),data:()=>{const x=s.data();return x===undefined||own(s.ref.path)?x:sfO(x)}}),L=q=>{const docs=q.docs.map(S);return{docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)}};
+ return Object.assign({},F,{getDoc:async r=>S(await F.getDoc(r)),getDocFromServer:async r=>S(await F.getDocFromServer(r)),getDocs:async q=>L(await F.getDocs(q))})}
+function fbLoad(){if(FB)return Promise.resolve(FB);if(!fbLoading)fbLoading=Promise.all(['app','auth','firestore'].map(n=>import(FBU+'firebase-'+n+'.js'))).then(([a,A,F])=>{const app=a.initializeApp(FBC);FB={A,F:sfF(F),auth:A.getAuth(app),db:F.getFirestore(app)};A.onAuthStateChanged(FB.auth,fbAuth);return FB}).catch(e=>{fbLoading=null;throw e});return fbLoading}
 function fh(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+'.'+s.length}
 function fbL(k){return k=='recs'?recs:wants}
 function fbSaveSeen(){try{localStorage.fbSeen=JSON.stringify(fbSeen)}catch(e){}}
@@ -886,7 +897,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 259</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 260</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1684,7 +1695,8 @@ async function pnOpen(bEl,p){const cr=bEl.closest('.cr'),old=cr.querySelector('.
 const _scPN=showCredits;showCredits=function(r){const res=_scPN.apply(this,arguments);try{const C=r&&r.credits||[];document.querySelectorAll('#credits .cr>b').forEach(b=>{const p=C.find(x=>x.n==b.textContent);if(!p)return;b.classList.add('pn');b.title='Who is this?';b.onclick=()=>pnOpen(b,p)})}catch(e){}return res};
 /* Part 3bo – 50 free items limit (records + CDs + cassettes; wantlist not counted). Built but OFF until payments exist. */
 const FREE_N=50,LIM_ON=false;
-function limUnl(){try{return localStorage.gbUnlock=='1'}catch(e){return false}}
+try{localStorage.removeItem('gbUnlock')}catch(e){}
+function limUnl(){return false}
 function limActive(){let t=false;try{t=localStorage.gbLimTest=='1'}catch(e){}return (LIM_ON||t)&&!limUnl()}
 function limFull(){return limActive()&&recs.length>=FREE_N}
 function limShow(){let d=$('limBox');if(!d){d=document.createElement('div');d.id='limBox';d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';d.onclick=e=>{if(e.target==d)d.remove()};document.body.appendChild(d)}
@@ -1693,8 +1705,6 @@ const _arLim=addRelease;addRelease=async function(id,toWant){if(!toWant&&limFull
 const _giLim=gotIt;gotIt=function(id){if(limFull()&&!recs.some(x=>x.id==id)){limShow();return}return _giLim.apply(this,arguments)};
 let limImp=null;const _icLim=importCSV;importCSV=function(f){if(limActive()&&view=='col')limImp={ids:new Set(recs.map(x=>String(x.id))),n:Math.max(FREE_N,recs.length)};return _icLim.apply(this,arguments)};
 const _svLim=save;save=function(){if(limImp){const g=limImp;limImp=null;if(recs.length>g.n){let keep=g.n-g.ids.size;recs=recs.filter(x=>g.ids.has(String(x.id))||keep-->0);setTimeout(limShow,300)}}return _svLim.apply(this,arguments)};
-/* owner unlock: tap the version line 7 times */
-(function(){let n=0,t=0;document.addEventListener('click',e=>{if(!e.target||e.target.id!='appV')return;const now=Date.now();n=now-t<1500?n+1:1;t=now;if(n>=7){n=0;try{if(localStorage.gbUnlock=='1'){localStorage.removeItem('gbUnlock');msg('This device is locked again (free limit applies)')}else{localStorage.gbUnlock='1';msg('🔓 This device is unlocked forever')}}catch(e){}}})})();
 /* Part 3bp – owner accounts unlocked forever (email stored only as a SHA-256 code) */
 const LIM_OWN=['e7be485582a98fe647b77a678e890748eabec0d74b5321689a275350bfdd4f54'];let limOwnE=null,limOwnOK=false;
 setInterval(async()=>{try{const e=(typeof fbUser!='undefined'&&fbUser&&fbUser.email||'').trim().toLowerCase();if(e===limOwnE)return;limOwnE=e;if(!e){limOwnOK=false;return}const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e));const h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');limOwnOK=LIM_OWN.includes(h)}catch(err){}},1500);

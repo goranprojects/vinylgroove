@@ -21,7 +21,7 @@ service cloud.firestore {
       match /shelf/{id} { allow read: if canSee(u); allow write: if me(u); }
       match /shelfw/{id} { allow read: if canSee(u); allow write: if me(u); }
       match /events/{id} { allow read: if canSee(u); allow write: if me(u); }
-      match /following/{v} { allow read: if request.auth != null; allow write: if me(u); }
+      match /following/{v} { allow read: if me(u); allow write: if me(u); }
       match /followers/{v} {
         allow read: if me(u);
         allow create, update: if me(v) && request.resource.data.keys().hasOnly(['at', 'name', 'username', 'photo', 'inv']);
