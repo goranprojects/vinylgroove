@@ -886,7 +886,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 255</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 256</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1709,7 +1709,7 @@ document.head.insertAdjacentHTML('beforeend','<style>#ntBtn{position:relative;ma
 (function(){const d=$('dots');if(d)d.insertAdjacentHTML('beforebegin','<button id="ntBtn" onclick="ntOpen(event)" title="Notifications">🔔</button>');document.body.insertAdjacentHTML('beforeend','<div id="ntBox"></div>')})();
 let NT=[],ntBusy=false;
 const ntKey=()=>'ntSeen_'+(fbUser&&fbUser.uid);
-async function ntCheck(){const b=$('ntBtn');if(!b)return;if(!fbUser||!FB){b.style.display='none';return}b.style.display='inline-block';if(ntBusy)return;ntBusy=true;
+async function ntCheck(){const b=$('ntBtn');if(!b)return;if(!fbUser||!FB){b.style.display='none';return}if(ntBusy)return;ntBusy=true;
  try{const F=FB.F,uid=fbUser.uid,now=Date.now(),from=now-14*864e5,L=[];
   const [fo,fw]=await Promise.all(['followers','following'].map(c=>F.getDocs(F.collection(FB.db,'users',uid,c))));
   const fwSet=new Set(fw.docs.map(d=>d.id));
@@ -1717,12 +1717,12 @@ async function ntCheck(){const b=$('ntBtn');if(!b)return;if(!fbUser||!FB){b.styl
   await Promise.all(fw.docs.slice(0,40).map(async d=>{const f=d.data();try{const s=await F.getDocs(F.query(F.collection(FB.db,'users',d.id,'events'),F.orderBy('at','desc'),F.limit(10)));s.docs.forEach(e=>{const x=e.data();if((x.t=='add'||x.t=='import')&&(x.at||0)>from)L.push({k:x.t,uid:d.id,at:x.at,n:f.name||('@'+(f.username||'friend')),artist:x.artist||'',title:x.title||'',cover:x.cover||'',cnt:x.n||0})})}catch(e){}}));
   L.sort((a,b)=>b.at-a.at);NT=L.slice(0,30);
   if(localStorage[ntKey()]===undefined)localStorage[ntKey()]=now-3*864e5;
-  const seen=+localStorage[ntKey()],n=NT.filter(x=>x.at>seen).length;b.innerHTML='🔔'+(n?`<b>${n>9?'9+':n}</b>`:'');
+  const seen=+localStorage[ntKey()],n=NT.filter(x=>x.at>seen).length;b.innerHTML='🔔'+(n?`<b>${n>9?'9+':n}</b>`:'');b.style.display=n||$('ntBox').style.display=='block'?'inline-block':'none';
   if($('ntBox').style.display=='block')ntDraw(seen)}catch(e){}ntBusy=false}
 function ntDraw(seen){const o=$('ntBox');o.innerHTML='<h4>🔔 Notifications</h4>'+(NT.length?NT.map((x,i)=>`<div class="ni${x.at>seen?' nw':''}" onclick="ntGo(${i})">${x.k=='fol'?(x.photo?`<img src="${clean(x.photo)}" style="border-radius:50%">`:'<span class="ph" style="border-radius:50%">👤</span>'):(x.cover&&x.cover!='none'?`<img src="${clean(x.cover)}" loading="lazy">`:'<span class="ph">💿</span>')}<div>${x.k=='fol'?`<b>${clean(x.n)}</b> started following you${x.back?'':' – tap to follow back'}`:(x.k=='import'?`<b>${clean(x.n)}</b> imported <i>${x.cnt} records</i> into their collection`:`<b>${clean(x.n)}</b> added <i>${clean(x.artist)} – ${clean(x.title)}</i>`)}<br><small>${ago(x.at)}</small></div></div>`).join(''):'<p style="padding:0 16px 14px;opacity:.7">Nothing new yet. When someone follows you, or a friend adds a record, it will show here.</p>')}
-function ntOpen(e){if(e)e.stopPropagation();const o=$('ntBox');if(o.style.display=='block'){o.style.display='none';return}const seen=+localStorage[ntKey()]||0;ntDraw(seen);o.style.display='block';localStorage[ntKey()]=Date.now();$('ntBtn').innerHTML='🔔'}
-function ntGo(i){const x=NT[i];$('ntBox').style.display='none';if(!x)return;if(x.k=='fol'){frOpen()}else{frView(x.uid)}}
-document.addEventListener('click',e=>{const o=$('ntBox');if(o&&o.style.display=='block'&&!o.contains(e.target)&&e.target.id!='ntBtn')o.style.display='none'});
+function ntOpen(e){if(e)e.stopPropagation();const o=$('ntBox');if(o.style.display=='block'){o.style.display='none';$('ntBtn').style.display='none';return}const seen=+localStorage[ntKey()]||0;ntDraw(seen);o.style.display='block';localStorage[ntKey()]=Date.now();$('ntBtn').innerHTML='🔔'}
+function ntGo(i){const x=NT[i];$('ntBox').style.display='none';$('ntBtn').style.display='none';if(!x)return;if(x.k=='fol'){frOpen()}else{frView(x.uid)}}
+document.addEventListener('click',e=>{const o=$('ntBox');if(o&&o.style.display=='block'&&!o.contains(e.target)&&e.target.id!='ntBtn'){o.style.display='none';$('ntBtn').style.display='none'}});
 setInterval(ntCheck,180000);setTimeout(ntCheck,4000);
 (function(){let last='';setInterval(()=>{const u=fbUser&&fbUser.uid||'';if(u!==last){last=u;ntCheck()}},2000)})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntCheck()});
