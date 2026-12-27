@@ -160,7 +160,7 @@ body.dk #dots .lb{fill:var(--gold)}
 <label>MEDIA GRADE</label><select id="mMedia"></select>
 <label>SLEEVE GRADE</label><select id="mSleeve"></select>
 <label>NOTES</label><textarea id="mNotes" spellcheck="true" rows="3"></textarea>
-<label>THE STORY</label><input id="mWhere" spellcheck="true" placeholder="Where I got it" style="width:100%"><input id="mWhen" type="date" style="width:100%;margin-top:6px">
+<label>THE STORY</label><input id="mWhere" spellcheck="true" placeholder="Where I got it" style="width:100%"><div id="gyRow" style="margin-top:8px;font:14px/1.4 Arial,sans-serif">Year I got it<select id="mGy" aria-label="Year I got it" style="width:100%;margin-top:4px"></select></div><div style="margin-top:8px;font:14px/1.4 Arial,sans-serif">Exact date, if you remember<input id="mWhen" type="date" aria-label="Exact date I got it" style="width:100%;margin-top:4px"></div>
 <textarea id="mStory" spellcheck="true" rows="4" placeholder="Memories, who I was with, why it matters..." style="margin-top:6px"></textarea>
 <div class="mrow"><button class="y" onclick="saveModal()">Save</button><button class="alt" onclick="closeModal()">Close</button><button onclick="delRec(cur)">Delete</button></div>
 </div></div>
@@ -195,13 +195,14 @@ function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;
 if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
 else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
 if(f||r.length){r.push(f);rows.push(r)}return rows}
+function csvD(s){s=String(s||'').trim();const m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);if(m){let d=+m[1],o=+m[2];if(o>12)[d,o]=[o,d];return m[3]+'-'+String(o).padStart(2,'0')+'-'+String(d).padStart(2,'0')}return /^\d{4}-\d\d/.test(s)?s:''}
 function importCSV(file){if(!file)return;const L=list(),rd=new FileReader();rd.onload=e=>{const rows=parseCSV(e.target.result);const h=rows.shift();
 const ix=n=>h.indexOf(n),get=(r,n)=>ix(n)<0?'':(r[ix(n)]||'');let added=0,upd=0;
 rows.forEach(r=>{if(r.length<3)return;const id=get(r,'release_id');if(!id)return;
 const grades={media:get(r,'Collection Media Condition'),sleeve:get(r,'Collection Sleeve Condition'),notes:get(r,'Collection Notes')||get(r,'Notes')};
 const ex=L.find(x=>x.id==id);if(ex){Object.assign(ex,grades);upd++;return}
 L.push(Object.assign({id,artist:get(r,'Artist'),title:get(r,'Title'),label:get(r,'Label'),format:get(r,'Format'),
-year:parseInt(get(r,'Released'))||0,added:get(r,'Date Added')||new Date().toISOString(),genres:[],styles:[],cover:'',plays:[]},grades));added++});
+year:parseInt(get(r,'Released'))||0,added:csvD(get(r,'Date Added'))||new Date().toISOString(),genres:[],styles:[],cover:'',plays:[]},grades));added++});
 save();fillFilters();render();onThisDay();msg('Imported '+added+' new, updated '+upd+'. Click FETCH COVERS.')};rd.readAsText(file)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const DGK='stoLAdTGOkeOZSesZfrH',DGS='hWRCmdfmSjLvewKkJZyKTYtBZNbeTYfi';
@@ -249,7 +250,7 @@ for(const t of ['births','deaths']){try{const j=await (await fetch(`https://en.w
 if(k&&key.length>3)l.push(t=='births'?`🎂 Born on this day in ${e.year}: <b>${name}</b> – on ${k} of your records`:`🕯 <b>${name}</b> died on this day in ${e.year} – on ${k} of your records`)})}catch(e){}}
 localStorage.otdH=JSON.stringify({d:md,l});histBusy=0;onThisDay()}
 function onThisDay(){const t=new Date(),md=t.toISOString().slice(5,10),y=t.getFullYear(),a=[],b=[];
-recs.forEach(r=>{new Set([(r.added||'').slice(0,10),r.when||'']).forEach(d=>{if(d&&d.slice(5,10)==md&&+d.slice(0,4)<y){const n=y-d.slice(0,4);a.push(`You got <b>${r.artist} – ${r.title}</b> ${n} year${n>1?'s':''} ago today${mem(r)?' – '+mem(r):''}`)}});});
+recs.forEach(r=>{new Set([gotD(r).slice(0,10)]).forEach(d=>{if(d&&d.slice(5,10)==md&&+d.slice(0,4)<y){const n=y-d.slice(0,4);a.push(`You got <b>${r.artist} – ${r.title}</b> ${n} year${n>1?'s':''} ago today${mem(r)?' – '+mem(r):''}`)}});});
 const c=recs.filter(r=>r.lent&&Date.now()-new Date(r.lentOn)>30*864e5).map(r=>`📤 <b>${r.artist} – ${r.title}</b> has been with ${r.lent} for ${Math.floor((Date.now()-new Date(r.lentOn))/864e5)} days`);
 const u=wants.filter(inCol).map(r=>`⚠️ <b>${r.artist} – ${r.title}</b> is in your collection AND still on your wantlist`).concat(c,a,hist(),facts()),box=$('otd');if(!u.length){box.style.display='none';return}
 const tt=u.join('  ✦  ')+'  ✦  ',pl=tt.replace(/<[^>]+>/g,'').length,s=tt.repeat(Math.max(1,Math.ceil(120/pl)));
@@ -373,8 +374,11 @@ function bars(title,entries,n=10){entries=entries.slice(0,n);const mx=Math.max(1
 return `<div class="panel"><h3>${title}</h3>`+(entries.length?entries.map(([k,v])=>`<div class="sb"><span title="${k}">${k}</span><i class="tr"><div style="width:${Math.max(3,v/mx*100)}%"></div></i><b>${v}</b></div>`).join(''):'<i style="font-family:Arial">No data yet</i>')+'</div>'}
 let WS=[],WI=0,WV='',WT;
 function grB(){const t=new Date(),m=t.getMonth();$('grBtn').innerHTML=m==11||(m==0&&t.getDate()<3)?`<span style="display:contents"><button class="g" onclick="openWrap()">🎁 Groove Rewind ${new Date().getFullYear()-(m==0)}</button></span>`:''}
-function openWrap(all){const t=new Date(),Y=t.getMonth()==0?t.getFullYear()-1:t.getFullYear(),R=all?recs:recs.filter(r=>r.got!='old'&&(r.added||'').startsWith(Y));if(!R.length)return msg('No records added in '+Y+' yet');
-const s=(sm,h)=>`<div class="ws"><small>${sm}</small>${h}</div>`,top=(a,n=5)=>count(a).slice(0,n),srt=[...R].sort((a,b)=>(a.added||'').localeCompare(b.added||'')),f=srt[0],l=srt[srt.length-1],ta=top(R.map(r=>r.artist)),tg=top(R.flatMap(r=>r.styles.length?r.styles:r.genres),3),old=R.filter(r=>r.year).sort((a,b)=>a.year-b.year)[0],dec=top(R.map(r=>r.year?Math.floor(r.year/10)*10+'s':''),1)[0],xy=R.filter(isXY).length,ln=R.filter(r=>r.lent);
+// the year a record counts for: exact date, else the year picked by hand, else the year it was added (a Discogs file brings its own "Date Added")
+function gotY(r){return String(r.when||'').slice(0,4)||String(r.gy||'')||String(r.added||'').slice(0,4)}
+function gotD(r){const a=String(r.added||'');return r.when||(r.gy&&String(r.gy)!=a.slice(0,4)?String(r.gy):a)}
+function openWrap(all){const t=new Date(),Y=t.getMonth()==0?t.getFullYear()-1:t.getFullYear(),R=all?recs:recs.filter(r=>gotY(r)==Y);if(!R.length)return msg('No records added in '+Y+' yet');
+const s=(sm,h)=>`<div class="ws"><small>${sm}</small>${h}</div>`,top=(a,n=5)=>count(a).slice(0,n),srt=[...R].sort((a,b)=>gotD(a).localeCompare(gotD(b))),f=srt[0],l=srt[srt.length-1],ta=top(R.map(r=>r.artist)),tg=top(R.flatMap(r=>r.styles.length?r.styles:r.genres),3),old=R.filter(r=>r.year).sort((a,b)=>a.year-b.year)[0],dec=top(R.map(r=>r.year?Math.floor(r.year/10)*10+'s':''),1)[0],xy=R.filter(isXY).length,ln=R.filter(r=>r.lent);
 WS=[s(all?'GROOVE REWIND · ALL TIME':'GROOVE REWIND '+Y,`<h2>${all?'Your collection':'Your '+Y+' in records'}</h2><span class="num">${R.length}</span><p>${all?'records on your shelves':'records joined your collection'}</p>`)];
 if(!all&&R.length>1)WS.push(s('FIRST & LAST',`<div class="cv">${img(f)}${img(l)}</div><p>It started with <b>${f.artist} – ${f.title}</b></p><p>and the latest was <b>${l.artist} – ${l.title}</b></p>`));
 if(ta.length)WS.push(s('TOP ARTISTS',`<h2>${ta[0][0]}</h2>${ta.map(([a,n],i)=>`<p>${i+1}. ${a} – ${n}</p>`).join('')}`));
@@ -382,7 +386,7 @@ if(tg.length)WS.push(s('YOUR SOUND',`<h2>${Math.round(tg[0][1]/R.length*100)}% $
 if(old)WS.push(s('TIME TRAVEL',`<div class="cv">${img(old)}</div><p>Oldest: <b>${old.artist} – ${old.title}</b> (${old.year})</p>${dec?`<p>Favourite decade: <b>${dec[0]}</b></p>`:''}`));
 if(xy)WS.push(s('EX-YU CORNER',`<span class="num">${xy}</span><p>ex-YU records ${all?'in your collection':'added this year'}</p>`));
 if(ln.length)WS.push(s('SHARING IS CARING',`<span class="num">${ln.length}</span><p>records out with friends right now: ${[...new Set(ln.map(r=>r.lent))].join(', ')}</p>`));
-const mo=top(R.map(r=>(r.added||'').slice(0,7)),1)[0],lb=top(R.map(r=>r.label),3),co=count(R.map(r=>r.country)),pc={};R.forEach(r=>(r.credits||[]).forEach(c=>pc[c.n]=(pc[c.n]||0)+1));const mu=Object.entries(pc).sort((a,b)=>b[1]-a[1])[0],mint=R.filter(r=>/Mint/.test(r.media)).length,st=R.filter(r=>r.story||r.notes).length;
+const mo=top(R.map(r=>gotD(r).length>6?gotD(r).slice(0,7):''),1)[0],lb=top(R.map(r=>r.label),3),co=count(R.map(r=>r.country)),pc={};R.forEach(r=>(r.credits||[]).forEach(c=>pc[c.n]=(pc[c.n]||0)+1));const mu=Object.entries(pc).sort((a,b)=>b[1]-a[1])[0],mint=R.filter(r=>/Mint/.test(r.media)).length,st=R.filter(r=>r.story||r.notes).length;
 if(mo&&!all)WS.push(s('BUSIEST MONTH',`<h2>${new Date(mo[0]+'-01').toLocaleString('en',{month:'long'})}</h2><span class="num">${mo[1]}</span><p>records in one month</p>`));
 if(lb.length)WS.push(s('TOP LABELS',`<h2>${lb[0][0]}</h2>${lb.map(([a,n])=>`<p>${a} – ${n}</p>`).join('')}`));
 if(co.length)WS.push(s('AROUND THE WORLD',`<span class="num">${co.length}</span><p>countries of pressing · most from <b>${co[0][0]}</b> (${co[0][1]})</p>`));
@@ -545,7 +549,7 @@ render();
 document.head.insertAdjacentHTML('beforeend','<style>#wrap{background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--wc,var(--pink)) 75%,transparent),rgba(8,8,8,.84) 72%)!important;transition:background .8s}#wWall{display:none;position:fixed;inset:0;z-index:2999;overflow:hidden;background:#080808}#wrap.on+#wWall{display:block}#wWall .g{position:absolute;inset:-25%;display:grid;grid-template-columns:repeat(8,1fr);gap:10px;transform:rotate(-10deg);animation:wDrift 50s linear infinite alternate;opacity:.35}#wWall .g img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}#wWall .rec{position:absolute;width:520px;height:520px;right:-190px;bottom:-190px;border-radius:50%;background:radial-gradient(circle,var(--gold) 0 13%,#111 13.5% 15%,#1a1a1a 15% 100%),repeating-radial-gradient(circle,#111 0 3px,#1e1e1e 3px 6px);background-blend-mode:normal;box-shadow:0 0 60px #000;animation:wSpin 6s linear infinite;opacity:.85}#wWall .rec:after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 4px,rgba(255,255,255,.04) 4px 5px),linear-gradient(135deg,rgba(255,255,255,.12),transparent 45%)}@keyframes wDrift{to{transform:rotate(-10deg) translateY(-18%)}}@keyframes wSpin{to{transform:rotate(360deg)}}#wrap .ws>*{animation:wUp .7s both}#wrap .ws>*:nth-child(2){animation-delay:.15s}#wrap .ws>*:nth-child(3){animation-delay:.3s}#wrap .ws>*:nth-child(4){animation-delay:.45s}#wrap .ws>*:nth-child(5){animation-delay:.6s}#wrap .ws>*:nth-child(n+6){animation-delay:.75s}@keyframes wUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}#wrap .cv.sm{gap:0;margin:4px 0 18px}#wrap .cv.sm img{width:96px;height:96px;border-radius:6px;margin:0 -10px;transform:rotate(-7deg);box-shadow:0 10px 26px #000;border:2px solid rgba(255,255,255,.15)}#wrap .cv.sm img:nth-child(2){transform:translateY(-10px);z-index:1}#wrap .cv.sm img:nth-child(3){transform:rotate(7deg)}#wrap .cv img{border-radius:6px}#wrap .num{text-shadow:0 6px 30px rgba(0,0,0,.6)}#wrap h2{text-shadow:0 4px 20px rgba(0,0,0,.6)}</style>');
 $('wrap').insertAdjacentHTML('afterend','<div id="wWall"></div>');
 const _ow2=openWrap;openWrap=function(all){_ow2(all);if(!$('wrap').classList.contains('on'))return;
-const t=new Date(),Y=t.getMonth()==0?t.getFullYear()-1:t.getFullYear(),R=all?recs:recs.filter(r=>r.got!='old'&&(r.added||'').startsWith(Y)),hasC=r=>r.cover&&r.cover!='none';
+const t=new Date(),Y=t.getMonth()==0?t.getFullYear()-1:t.getFullYear(),R=all?recs:recs.filter(r=>gotY(r)==Y),hasC=r=>r.cover&&r.cover!='none';
 let C=R.filter(hasC);if(C.length<12)C=C.concat(recs.filter(hasC)).slice(0,64);C=[...C].sort(()=>Math.random()-.5);
 $('wWall').innerHTML=(C.length?`<div class="g">${Array.from({length:96},(_,i)=>`<img src="${C[i%C.length].cover}">`).join('')}</div>`:'')+'<div class="rec"></div>';
 const fan=L=>{const c=[...new Set(L.filter(hasC))].slice(0,3);return c.length?`<div class="cv sm">${c.map(img).join('')}</div>`:''},add=(test,L)=>{const i=WS.findIndex(test),h=fan(L);if(i>=0&&h&&!WS[i].includes('cv sm'))WS[i]=WS[i].replace('</small>','</small>'+h)},tag=x=>h=>h.includes('<small>'+x+'</small>'),top=a=>(count(a)[0]||[])[0];
@@ -556,7 +560,7 @@ const lb=top(R.map(r=>r.label));if(lb)add(tag('TOP LABELS'),R.filter(r=>r.label=
 const co=top(R.map(r=>r.country));if(co)add(tag('AROUND THE WORLD'),R.filter(r=>r.country==co));
 const pc={};R.forEach(r=>(r.credits||[]).forEach(c=>pc[c.n]=(pc[c.n]||0)+1));const mu=(Object.entries(pc).sort((a,b)=>b[1]-a[1])[0]||[])[0];if(mu)add(tag('STUDIO HERO'),R.filter(r=>(r.credits||[]).some(c=>c.n==mu)));
 add(h=>/ CORNER<\/small>/.test(h),R.filter(isXY));add(tag('SHARING IS CARING'),R.filter(r=>r.lent));
-const mo=top(R.map(r=>(r.added||'').slice(0,7)));if(mo)add(tag('BUSIEST MONTH'),R.filter(r=>(r.added||'').startsWith(mo)));
+const mo=top(R.map(r=>gotD(r).length>6?gotD(r).slice(0,7):''));if(mo)add(tag('BUSIEST MONTH'),R.filter(r=>gotD(r).startsWith(mo)));
 add(tag('MINT CONDITION'),R.filter(r=>/Mint/.test(r.media)));add(tag('YOUR STORIES'),R.filter(r=>r.story||r.notes));
 add(tag('THE WHOLE COLLECTION'),[...recs].sort(()=>Math.random()-.5));showW()};
 const WCOL=['var(--pink)','var(--gold)','var(--blue)','#8a2f74','#e0a24a','#3f8f8a'];
@@ -766,7 +770,7 @@ for(const id of ids){const i=L.findIndex(r=>String(r.id)==id),loc=i>=0?L[i]:null
  if(rem&&!rem.del){const rh=fh(rem.d);if(!loc){if(!(seen&&seen==rh)){try{L.push(JSON.parse(rem.d));S[id]=rh}catch(e){}}}else if(lh==rh)S[id]=rh;else if(!(seen&&lh!=seen&&rh==seen)){try{L[i]=seen?JSON.parse(rem.d):fbMix(JSON.parse(rem.d),loc);S[id]=rh}catch(e){}}}
  else if(rem&&rem.del){if(loc){const keep=seen?lh!=seen:(loc.added||'')>new Date(rem.upd||0).toISOString();if(!keep)L.splice(i,1)}delete S[id]}
  else if(seen)delete S[id]}}
-function fbMix(r,l){['notes','story','media','sleeve','where','lent','about','cover'].forEach(k=>{if((!r[k]||r[k]=='none')&&l[k])r[k]=l[k]});const p=new Set([...(r.plays||[]),...(l.plays||[])]);r.plays=[...p].sort();return r}
+function fbMix(r,l){['notes','story','media','sleeve','where','when','gy','lent','about','cover'].forEach(k=>{if((!r[k]||r[k]=='none')&&l[k])r[k]=l[k]});const p=new Set([...(r.plays||[]),...(l.plays||[])]);r.plays=[...p].sort();return r}
 function fbChange(k,x){const id=String(x.id),L=fbL(k),i=L.findIndex(r=>String(r.id)==id);if(x.del){delete fbSeen[k][id];if(i>=0){L.splice(i,1);return 1}return 0}
 const h=fh(x.d);if(fbSeen[k][id]==h)return 0;try{const r=JSON.parse(x.d);if(i>=0)L[i]=r;else L.push(r);fbSeen[k][id]=h;return 1}catch(e){return 0}}
 function fbListen(){fbStop();fbReady=false;fbFirst={};fbStat('load');const uid=fbUser.uid;
@@ -897,7 +901,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 262</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 263</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1471,7 +1475,7 @@ const _ow3=openWrap;openWrap=function(all){_ow3(all);const w=$('wrap');if(!w.cla
  const hasA=r=>/^\d{4}-\d\d/.test(r.added||''),R=recs,s=(sm,h)=>`<div class="ws"><small>${sm}</small>${h}</div>`,ex=[];
  const A=R.filter(hasA).sort((a,b)=>a.added.localeCompare(b.added)),f=A[0];
  if(f)ex.push(s('WHERE IT BEGAN',`<div class="cv">${img(f)}</div><p>Your first record in Grooveby:</p><p><b>${f.artist} – ${f.title}</b></p><p style="opacity:.75">added ${new Date(f.added.slice(0,10)).toLocaleDateString('en-IE',{day:'numeric',month:'long',year:'numeric'})}</p>`));
- const yr=count(A.map(r=>r.added.slice(0,4)));if(yr.length>1)ex.push(s('BIGGEST YEAR',`<h2>${yr[0][0]}</h2><span class="num">${yr[0][1]}</span><p>records added in one year</p>${wBars(yr.slice(0,5).sort((a,b)=>a[0].localeCompare(b[0])))}`));
+ const yr=count(R.map(gotY));if(yr.length>1)ex.push(s('BIGGEST YEAR',`<h2>${yr[0][0]}</h2><span class="num">${yr[0][1]}</span><p>records added in one year</p>${wBars(yr.slice(0,5).sort((a,b)=>a[0].localeCompare(b[0])))}`));
  const fm=count(R.map(mtype));if(fm.length>1)ex.push(s('YOUR FORMATS',`<h2>${fm[0][0]} rules</h2>${wBars(fm)}`));
  const dc=count(R.map(r=>r.year?Math.floor(r.year/10)*10+'s':''));if(dc.length>1)ex.push(s('YOUR DECADES',`<h2>The ${dc[0][0]}</h2><p>is where your collection lives</p>${wBars(dc.slice(0,6).sort((a,b)=>a[0].localeCompare(b[0])))}`));
  if(ex.length){const st=f?ex.shift():null;WS.splice(Math.max(1,WS.length-1),0,...ex);if(st)WS.splice(1,0,st);WI=0;showW()}};
@@ -1710,18 +1714,19 @@ document.addEventListener('click',e=>{const o=$('ntBox');if(o&&o.style.display==
 setInterval(ntCheck,180000);setTimeout(ntCheck,4000);
 (function(){let last='';setInterval(()=>{const u=fbUser&&fbUser.uid||'';if(u!==last){last=u;ntCheck()}},2000)})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntCheck()});
-/* Part 3bs – "Getting started" mode + "When did you get it?" (old records don't count as bought this year and don't notify friends) */
+/* Part 3bs – "Getting started" mode: in the first 2 weeks added records don't notify friends. r.got is only used for that. "Year I got it" at the bottom of the record window: left alone, a record counts for the year it was added */
 (function(){try{if(!localStorage.gsStart&&!localStorage.gsDone){if(recs.length==0)localStorage.gsStart=Date.now();else localStorage.gsDone='1'}}catch(e){}})();
 function gsOn(){try{return !!localStorage.gsStart&&!localStorage.gsDone&&Date.now()-(+localStorage.gsStart)<14*864e5}catch(e){return false}}
 function gotNew(r){return r.got?r.got=='new':!gsOn()}
-const GOT={new:'🛍 Just bought',year:'📅 Earlier this year',old:'📦 Had it for years'};
-document.head.insertAdjacentHTML('beforeend','<style>#gsBan{margin:10px 18px;padding:12px 14px;border-radius:14px;background:rgba(212,160,23,.15);border:1px dashed var(--gold,#d4a017);font:14px/1.4 Arial,sans-serif;display:none}#gsBan button{margin-top:8px;padding:8px 14px;border-radius:10px;border:0;background:var(--gold,#d4a017);color:#222;font-weight:bold;cursor:pointer}#gotRow{margin:10px 0 4px;font:13px Arial,sans-serif}#gotRow select{margin-left:6px;padding:6px;border-radius:8px}</style>');
-(function(){const s=$('status');if(s)s.insertAdjacentHTML('beforebegin','<div id="gsBan">📦 <b>Adding your existing collection?</b><br>For your first 2 weeks, records you add are saved as ones you already had. They won\'t count as bought this year, and friends won\'t be notified.<br><button onclick="gsDone()">✓ Done – I\'ve added everything</button></div>');const t=$('mTop');if(t)t.insertAdjacentHTML('afterend','<div id="gotRow">WHEN DID YOU GET IT?<select id="mGot" onchange="gotSet(this.value)">'+Object.entries(GOT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</select></div>')})();
+document.head.insertAdjacentHTML('beforeend','<style>#gsBan{margin:10px 18px;padding:12px 14px;border-radius:14px;background:rgba(212,160,23,.15);border:1px dashed var(--gold,#d4a017);font:14px/1.4 Arial,sans-serif;display:none}#gsBan button{margin-top:8px;padding:8px 14px;border-radius:10px;border:0;background:var(--gold,#d4a017);color:#222;font-weight:bold;cursor:pointer}</style>');
+(function(){const s=$('status');if(s)s.insertAdjacentHTML('beforebegin','<div id="gsBan">📦 <b>Adding your existing collection?</b><br>For your first 2 weeks, friends won\'t be notified about each record you add. If you remember the year you got a record, you can set it at the bottom of its window.<br><button onclick="gsDone()">✓ Done – I\'ve added everything</button></div>');})();
 function gsBan(){const b=$('gsBan');if(b)b.style.display=gsOn()&&view=='col'?'block':'none'}
-function gsDone(){try{localStorage.gsDone='1'}catch(e){}gsBan();msg('👍 From now on, new records count as just bought')}
-function gotSet(v){const r=recs.find(x=>x.id==cur);if(!r)return;r.got=v;save();msg(GOT[v])}
-const _omGot=openModal;openModal=async function(id){const p=_omGot.apply(this,arguments);try{const r=recs.find(x=>x.id==id),row=$('gotRow');if(row){row.style.display=view=='col'&&r?'block':'none';if(r)$('mGot').value=r.got||(gsOn()?'old':(Date.parse(r.added||0)>Date.now()-30*864e5?'new':'old'))}}catch(e){}return p};
-const _arGot=addRelease;addRelease=async function(id,toWant){const had=recs.some(x=>x.id==String(id));const res=await _arGot.apply(this,arguments);if(!toWant&&!had){const r=recs.find(x=>x.id==String(id));if(r&&!r.got){r.got=gsOn()?'old':'new';save();if($('mGot')&&cur==r.id)$('mGot').value=r.got}}return res};
+function gsDone(){try{localStorage.gsDone='1'}catch(e){}gsBan();msg('👍 From now on, friends see the new records you add')}
+function gyFill(r){const s=$('mGy'),now=new Date().getFullYear(),a=String(r.added||'').slice(0,4)||now,v=String(r.when||'').slice(0,4)||String(r.gy||'');let o='<option value="">Year I added it ('+a+')</option>';for(let y=now;y>=1940;y--)o+='<option>'+y+'</option>';s.innerHTML=o;s.value=v;if(s.selectedIndex<0)s.value='';$('gyRow').style.display=view=='col'?'':'none'}
+$('mWhen').addEventListener('change',e=>{const y=e.target.value.slice(0,4);if(y)$('mGy').value=y});$('mGy').addEventListener('change',e=>{const w=$('mWhen');if(w.value&&w.value.slice(0,4)!=e.target.value)w.value=''});
+const _omGot=openModal;openModal=function(id){const p=_omGot.apply(this,arguments);const r=list().find(x=>x.id==id);if(r)gyFill(r);return p};
+const _smGy=saveModal;saveModal=function(){const r=list().find(x=>x.id==cur);if(r&&view=='col'){const v=$('mGy').value;if(v)r.gy=v;else delete r.gy}return _smGy.apply(this,arguments)};
+const _arGot=addRelease;addRelease=async function(id,toWant){const had=recs.some(x=>x.id==String(id));const res=await _arGot.apply(this,arguments);if(!toWant&&!had){const r=recs.find(x=>x.id==String(id));if(r&&!r.got){r.got=gsOn()?'old':'new';save()}}return res};
 const _giGot=gotIt;gotIt=function(id){const res=_giGot.apply(this,arguments);const r=recs.find(x=>x.id==id);if(r&&!r.got){r.got='new';save()}return res};
 const _svGot=setView;setView=function(){const r=_svGot.apply(this,arguments);gsBan();return r};
 setInterval(gsBan,3000);setTimeout(gsBan,500);

@@ -144,12 +144,25 @@ test('owner account is unlocked when signed in, other accounts are not', { recs:
 });
 
 // ---------- 5. getting started ----------
-test('new user: added records count as "Had it for years"', { fresh: true }, async ({ p }) => {
+test('new user: added records are marked quiet for friends', { fresh: true }, async ({ p }) => {
   await until(p, () => $('gsBan').style.display == 'block'); await add(p, 501); equal(await p.evaluate(() => recs[0].got), 'old');
   await p.evaluate(() => { closeModal(); gsDone(); }); await add(p, 502); equal(await p.evaluate(() => recs[1].got), 'new');
 });
 test('getting started ends by itself after 2 weeks', { fresh: true, ls: { gsStart: String(Date.now() - 15 * DAY) } }, async ({ p }) => { equal(await p.evaluate(() => gsOn()), false); await add(p, 501); equal(await p.evaluate(() => recs[0].got), 'new'); });
-test('"When did you get it?" choice is saved', { recs: many(3) }, async ({ p }) => { await p.evaluate(() => openModal('1')); await p.selectOption('#mGot', 'year'); equal(await p.evaluate(() => JSON.parse(localStorage.vinyl)[0].got), 'year'); });
+const NOW = new Date(), RY = NOW.getMonth() == 0 ? NOW.getFullYear() - 1 : NOW.getFullYear();
+const rewind = p => p.evaluate(() => { document.querySelectorAll('#wrap.on .x').forEach(x => x.click()); openWrap(); const m = (WS[0] || '').match(/class="num">(\d+)/); const n = m ? +m[1] : 0; $('wrap').classList.remove('on'); clearTimeout(WT); return n; });
+test('no question at the top; year at the bottom is saved and moves the record out of this year', { recs: many(3, { added: RY + '-06-01T10:00:00Z', got: 'old' }) }, async ({ p }) => {
+  equal(await rewind(p), 3); await p.evaluate(() => openModal('1')); ok(!/WHEN DID YOU GET IT/i.test(await p.innerText('#modal'))); match(await p.locator('#mGy option').first().textContent(), new RegExp('\\(' + RY + '\\)'));
+  await p.selectOption('#mGy', '1998'); await p.evaluate(() => saveModal()); equal(await p.evaluate(() => JSON.parse(localStorage.vinyl)[0].gy), '1998'); equal(await rewind(p), 2);
+  await p.evaluate(() => openModal('1')); equal(await p.inputValue('#mGy'), '1998'); await p.selectOption('#mGy', ''); await p.evaluate(() => saveModal()); equal(await rewind(p), 3);
+});
+test('exact date sets the year, and a different year clears the date', { recs: many(3) }, async ({ p }) => {
+  await p.evaluate(() => openModal('1')); await p.fill('#mWhen', '2005-03-04'); await p.locator('#mWhen').dispatchEvent('change'); equal(await p.inputValue('#mGy'), '2005'); await p.selectOption('#mGy', '2001'); equal(await p.inputValue('#mWhen'), '');
+});
+test('Discogs file: every record counts for its own Date Added year', async ({ p }) => {
+  const f = csv([1, 2, 3, 4]).split('\n'); f[1] = f[1].replace('2021-05-05', RY + '-02-02'); f[2] = f[2].replace('2021-05-05 10:00:00', '25/12/' + RY + ' 10:00');
+  await upload(p, '#csv', 'c.csv', f.join('\n')); await until(p, () => recs.length == 4); equal(await rewind(p), 2); deepEqual(await p.evaluate(() => recs.map(gotY)), [String(RY), String(RY), '2021', '2021']);
+});
 
 // ---------- 6. online sync ----------
 test('sign in with Google sends records online', { recs: many(3) }, async ({ p }) => {
