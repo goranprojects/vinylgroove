@@ -270,6 +270,11 @@ test('phone back button closes the quiz, not the app', { recs: QR }, async ({ p 
 test('harmful code in album names cannot run in the quiz', { recs: QR.map(r => ({ ...r, artist: BAD + r.id, title: BAD + r.id, label: BAD + r.label, tracks: [{ t: BAD + r.id }], credits: [{ n: BAD + r.id, id: r.id, ro: ['Guitar'] }] })) }, async ({ p }) => { await p.evaluate(() => { qzOpen(); qzFree(); }); await playAll(p); await notHit(p); });
 test('quiz copes with bare records and missing covers', { recs: QR.map(r => ({ ...r, cover: 'https://a.googleusercontent.com/gone.jpg', tracks: undefined, credits: [], year: 0, label: '' })) }, async ({ p }) => { await p.evaluate(() => { qzOpen(); qzFree(); }); await p.waitForTimeout(800); ok(await p.evaluate(() => QZ && QZ.L[0].k != 'cover')); });
 
+test('For you is gone, the other AI buttons still work with an AI key', { recs: many(12), phone: true, ls: { gkey: 'pretend', aiSug: '{}' } }, async ({ p }) => {
+  ok(!/for you/i.test(await p.innerText('#bar1'))); equal(await p.evaluate(() => localStorage.aiSug), undefined); await p.evaluate(() => setView('want')); ok(!/suggest albums/i.test(await p.innerText('body')));
+  await p.evaluate(() => { setView('col'); return openModal('1'); }); ok(await p.locator('#aiPBtn').isVisible()); await p.click('#aiPBtn'); match(await p.innerText('#aiP'), /Grade from a photo[\s\S]*story[\s\S]*question/i);
+});
+
 // ---------- run ----------
 (async () => {
   const want = process.argv.slice(2).join(' ').toLowerCase(), list = tests.filter(t => t.name.toLowerCase().includes(want)), bad = [], queue = [...list];
