@@ -239,6 +239,37 @@ test('tapping the version line does not unlock the app, and an old unlock is rem
   equal(await p.evaluate(() => { for (let i = 0; i < 20; i++) $('appV').click(); return limUnl(); }), false); equal(await p.evaluate(() => localStorage.gbUnlock), undefined);
 });
 
+// ---------- 10. quiz ----------
+const PIX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const QR = Array.from({ length: 20 }, (_, i) => rec(i + 1, { label: 'Label ' + i % 6, cover: PIX, tracks: [{ p: 'A1', t: 'Song number ' + i, d: '' }], credits: [{ n: 'Player ' + i, id: 100 + i, ro: ['Guitar'] }] }));
+const answer = (p, good = true) => p.evaluate(g => { const q = QZ.L[QZ.res.length]; qzPick(g ? q.o.indexOf(q.a) : q.o.findIndex(x => x !== q.a)); }, good);
+const playAll = async p => { for (let i = 0, n = await p.evaluate(() => QZ.L.length); i < n; i++) { await answer(p); await p.click('#qzNx'); } };
+test('quiz is hidden under 10 records and shows from 10', { recs: QR.slice(0, 9) }, async ({ p }) => { equal(await p.locator('#qzBtn').isVisible(), false); await add(p, 501); await p.evaluate(() => closeModal()); ok(await p.locator('#qzBtn').isVisible()); });
+test('daily quiz: 10 questions, streak starts, cannot be played twice', { recs: QR, phone: true }, async ({ p }) => {
+  await p.click('#qzBtn'); await p.click('text=Play today'); equal(await p.evaluate(() => QZ.L.length), 10); await playAll(p);
+  match(await p.innerText('#qzOv'), /10 of 10[\s\S]*1 day in a row/); await p.evaluate(() => qzHome()); match(await p.innerText('#qzOv'), /Today's quiz is done/); await p.evaluate(() => qzDaily()); equal(await p.evaluate(() => QZ), null);
+  await p.reload(); await p.waitForFunction(() => typeof qzBtn == 'function'); deepEqual(await p.evaluate(() => [qzStreak(), $('qzBtn').classList.contains('nw')]), [1, false]);
+});
+for (const [ago, was, want] of [[1, 6, 7], [2, 6, 1]]) test(`streak ${ago == 1 ? 'grows when you played yesterday' : 'starts again after a missed day'}`, { recs: QR }, async ({ p }) => {
+  await p.evaluate(([a, w]) => { qzPut({ ...qzGet(), last: qzDay() - a, streak: w, top: w }); qzOpen(); }, [ago, was]); equal(await p.evaluate(() => qzStreak()), ago == 1 ? was : 0); await p.evaluate(() => qzDaily()); await playAll(p);
+  deepEqual(await p.evaluate(() => [qzStreak(), qzGet().top]), [want, Math.max(was, want)]);
+});
+test('leaving the daily quiz half way carries on at the same question', { recs: QR }, async ({ p }) => {
+  await p.evaluate(() => { qzOpen(); qzDaily(); }); await answer(p, false); const l = await p.evaluate(() => JSON.stringify(QZ.L)); await p.evaluate(() => qzClose()); await p.reload(); await p.waitForFunction(() => typeof qzBtn == 'function');
+  await p.evaluate(() => { qzOpen(); qzDaily(); }); deepEqual(await p.evaluate(() => [JSON.stringify(QZ.L), QZ.res.length, QZ.res[0].ok]), [l, 1, 0]);
+});
+test('quiz questions always have one right answer and no repeated options', { recs: QR }, async ({ p }) => {
+  const r = await p.evaluate(() => { const k = {}, bad = []; for (let i = 0; i < 80; i++) for (const q of qzMake(10)) { k[q.k] = 1; if (q.o.filter(x => x === q.a).length != 1 || new Set(q.o).size != q.o.length || q.o.length != (q.two ? 2 : 4)) bad.push(q);
+    const x = recs.find(z => z.id == q.id); if (q.k == 'year' && q.a != x.year || q.k == 'label' && q.a != x.label || q.k == 'first' && Math.min(...q.two.map(z => z.y)) != q.two.find(z => z.n == q.a).y) bad.push(q); } return [Object.keys(k).length, bad.length]; }); deepEqual(r, [7, 0]);
+});
+test('free play: 10 questions, best score, and opening an album from the results', { recs: QR }, async ({ p }) => {
+  await p.evaluate(() => { qzOpen(); qzFree(); }); equal(await p.evaluate(() => QZ.L.length), 10); await playAll(p); ok(await p.evaluate(() => qzGet().best >= 100 && qzGet().streak == 0));
+  await p.locator('.qzL').first().click(); await until(p, () => $('modal').style.display == 'flex' && $('qzOv').style.display == 'none'); await p.waitForTimeout(800); ok(await p.locator('#modal').isVisible());
+});
+test('phone back button closes the quiz, not the app', { recs: QR }, async ({ p }) => { await p.evaluate(() => { qzOpen(); qzFree(); }); await p.goBack(); await until(p, () => $('qzOv').style.display == 'none'); equal(p.url(), URL0); });
+test('harmful code in album names cannot run in the quiz', { recs: QR.map(r => ({ ...r, artist: BAD + r.id, title: BAD + r.id, label: BAD + r.label, tracks: [{ t: BAD + r.id }], credits: [{ n: BAD + r.id, id: r.id, ro: ['Guitar'] }] })) }, async ({ p }) => { await p.evaluate(() => { qzOpen(); qzFree(); }); await playAll(p); await notHit(p); });
+test('quiz copes with bare records and missing covers', { recs: QR.map(r => ({ ...r, cover: 'https://a.googleusercontent.com/gone.jpg', tracks: undefined, credits: [], year: 0, label: '' })) }, async ({ p }) => { await p.evaluate(() => { qzOpen(); qzFree(); }); await p.waitForTimeout(800); ok(await p.evaluate(() => QZ && QZ.L[0].k != 'cover')); });
+
 // ---------- run ----------
 (async () => {
   const want = process.argv.slice(2).join(' ').toLowerCase(), list = tests.filter(t => t.name.toLowerCase().includes(want)), bad = [], queue = [...list];

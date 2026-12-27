@@ -897,7 +897,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 260</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 261</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1783,4 +1783,92 @@ async function visAuto(){if(!fbUser||!FB||!fbProf)return;const u=fbUser.uid,P=fb
   document.body.insertAdjacentHTML('beforeend',`<div id="vaBox" style="position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px"><div style="background:#fff;color:#222;max-width:340px;border-radius:18px;padding:22px;text-align:center;font-family:Arial,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="font-size:40px">👥</div><h3 style="margin:6px 0"><b>${nm}</b>${more>0?` and ${more} other${more>1?'s':''}`:''} follow${more>0?'':'s'} you</h3><p style="line-height:1.45;opacity:.85">Your collection is private, so they can't see it yet. Let your friends see your collection and wantlist?</p><p style="font-size:13px;opacity:.7">Only people you follow back can see it. You can change this any time in ☰ › Account.</p><button onclick="visAns(1)" style="width:100%;padding:12px;border-radius:12px;border:0;font-weight:bold;background:#d4a017;color:#222;cursor:pointer">✓ Yes, friends only</button><button onclick="visAns(0)" style="margin-top:10px;width:100%;padding:10px;border-radius:12px;border:1px solid #ccc;background:#fff;color:#222;cursor:pointer">Keep private</button></div></div>`)}catch(e){vaChecked=''}}
 function visAns(y){try{localStorage['visAsk_'+fbUser.uid]='1'}catch(e){}const b=$('vaBox');if(b)b.remove();if(y)pfVis('friends');else msg('OK – your collection stays private')}
 setInterval(visAuto,5000);
+/* Part 3bw – 🧠 Quiz about your own records: today's 10 questions with a daily streak, plus free play (10 questions). Everything stays on this device; hidden until there are 10 records */
+document.head.insertAdjacentHTML('beforeend',`<style>
+#qzOv{display:none;position:fixed;inset:0;z-index:980;overflow:auto;background:var(--bk);color:var(--wh);font:16px/1.45 Arial,sans-serif;padding:calc(14px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom));box-sizing:border-box}
+html.qzOn{overflow:hidden}#qzOv .qzW{max-width:460px;margin:0 auto}#qzOv button{font:16px/1.3 Arial,sans-serif!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer}
+#qzOv .qzT{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:10px;font-size:15px}
+#qzOv .qzX{width:44px;height:44px;border-radius:50%;padding:0;margin:0;background:none;border:1px solid var(--gold);color:var(--wh)}
+#qzOv h2{font:italic 700 28px Georgia,serif;margin:6px 0;text-align:center}#qzOv .qzQ{font-size:19px;font-weight:700;text-align:center;margin:14px 0;overflow-wrap:anywhere}
+#qzOv .qzBar{display:flex;gap:5px;margin-bottom:14px}#qzOv .qzBar i{flex:1;height:5px;border-radius:4px;background:rgba(128,128,128,.35)}#qzOv .qzBar i.r{background:#3fa866}#qzOv .qzBar i.w{background:#d6455d}#qzOv .qzBar i.n{background:var(--gold)}
+#qzOv .qzC{width:min(230px,58vw);aspect-ratio:1;margin:0 auto;border-radius:10px;overflow:hidden;background:rgba(128,128,128,.25);display:flex;align-items:center;justify-content:center}#qzOv .qzC img{width:100%;height:100%;object-fit:cover;display:block}
+#qzOv .qzC svg{width:80%}#qzOv .spin svg{animation:qzS .9s ease-out}@keyframes qzS{to{transform:rotate(720deg)}}
+#qzOv .qzA{display:block;width:100%;min-height:52px;margin:0 0 10px;padding:12px 14px;border-radius:12px;border:2px solid var(--gold);background:rgba(128,128,128,.12);color:var(--wh);text-align:left;overflow-wrap:anywhere}
+#qzOv .qzA.r{background:#1f7a45;border-color:#3fa866;color:#fff}#qzOv .qzA.w{background:#a32c43;border-color:#d6455d;color:#fff}#qzOv .qzA:disabled{opacity:1}#qzOv .qzA.d:disabled{opacity:.5}
+#qzOv .qz2{display:grid;grid-template-columns:1fr 1fr;gap:12px}#qzOv .qz2 .qzA{padding:8px;text-align:center;font-size:14px!important}#qzOv .qz2 .qzC{width:100%;margin-bottom:8px}
+#qzOv .qzF{border-left:4px solid var(--gold);background:rgba(201,161,74,.13);padding:10px 12px;margin:4px 0 12px;font-size:15px}#qzOv .qzF b{color:var(--gold)}body.lt #qzOv .qzF b{color:var(--wh)}
+#qzOv .qzG{display:block;width:100%;min-height:52px;margin:12px 0 0;padding:14px;border-radius:12px;font-weight:700!important}#qzOv .qzB{border:1px solid rgba(128,128,128,.4);border-radius:16px;padding:18px;margin-top:14px;text-align:center}
+#qzOv .qzS{font-size:54px;font-weight:700;line-height:1.1}#qzOv small{opacity:.75}#qzOv .qzL{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0;padding:8px 2px;background:none;border:0;border-bottom:1px solid rgba(128,128,128,.3);color:var(--wh);text-align:left;font-size:14px!important}#qzOv .qzL span{flex:1;overflow-wrap:anywhere}
+#qzBtn .ic{position:relative}#qzBtn.nw .ic:after{content:"";position:absolute;top:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:#e8445a;border:2px solid var(--bk)}
+@media(prefers-reduced-motion:reduce){#qzOv .spin svg{animation:none}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend','<div id="qzOv" role="dialog" aria-modal="true" aria-label="Quiz"></div>');
+$('spinBtn').insertAdjacentHTML('afterend','<button class="g" id="qzBtn" onclick="qzOpen()"><span class="ic"><i class="ti ti-brain"></i></span>Quiz</button>');
+const QZ_MIN=10,QZ_DISC='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#0d0d0d" stroke="#555"/><g fill="none" stroke="#333"><circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="24"/></g><circle cx="50" cy="50" r="16" style="fill:var(--gold)"/><rect x="48" y="37" width="4" height="7" fill="#0d0d0d"/><circle cx="50" cy="50" r="3" fill="#0d0d0d"/></svg>';
+let QZ=null,qzTm=null;
+const qzDay=()=>{const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+function qzGet(){let s={};try{s=JSON.parse(localStorage.qz||'{}')||{}}catch(e){}return Object.assign({last:0,streak:0,top:0,best:0,seen:[]},s)}
+function qzPut(s){try{localStorage.qz=JSON.stringify(s)}catch(e){}}
+function qzStreak(){const s=qzGet(),t=qzDay();return s.last>=t-1?s.streak:0}
+const qzMix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const qzName=r=>bandName(r)+' – '+r.title,qzCov=r=>r.cover&&r.cover!='none',qzUniq=a=>[...new Set(a.filter(Boolean))];
+// each kind of question: returns {q, a: right answer, o: wrong answers} or nothing when this record doesn't have what it needs
+const QZK={
+ cover:r=>qzCov(r)&&{q:'Which album is this?',a:qzName(r),o:qzMix(qzUniq(recs.filter(x=>rkey(x)!=rkey(r)).map(qzName)))},
+ first:r=>{if(!r.year)return;const x=qzMix(recs.filter(x=>x.year&&x.year!=r.year&&rkey(x)!=rkey(r)))[0];if(!x)return;const [a,b]=r.year<x.year?[r,x]:[x,r];return{q:'Which of these two copies is older?',a:qzName(a),o:[qzName(b)],two:qzMix([a,b]).map(z=>({id:String(z.id),n:qzName(z),y:z.year}))}},
+ year:r=>{if(!r.year)return;const now=new Date().getFullYear(),y=+r.year,o=qzMix([-9,-7,-5,-4,-3,-2,2,3,4,5,7,9].map(d=>y+d).filter(v=>v<=now&&v>1900));return{q:'What year is your copy of “'+r.title+'” by '+bandName(r)+' from?',a:String(y),o:o.map(String)}},
+ label:r=>r.label&&!/not on label/i.test(r.label)&&{q:'Which label is your copy of “'+r.title+'” by '+bandName(r)+' on?',a:r.label,o:qzMix(qzUniq(recs.map(x=>x.label)).filter(l=>nrm(l)!=nrm(r.label)&&!/not on label/i.test(l)&&!nrm(l).includes(nrm(r.label))&&!nrm(r.label).includes(nrm(l))))},
+ artist:r=>{const b=bandName(r);if(!b||/^various/i.test(b)||nrm(r.title).includes(nrm(b)))return;const own=recs.filter(x=>nrm(x.title)==nrm(r.title)).map(x=>nrm(bandName(x)));return{q:'Who made the album “'+r.title+'”?',a:b,hide:1,o:qzMix(qzUniq(recs.map(bandName)).filter(x=>!own.includes(nrm(x))&&!/^various/i.test(x)))}},
+ track:r=>{const t=qzMix((r.tracks||[]).filter(t=>t.t&&t.t.length>2&&!nrm(r.title).includes(nrm(t.t))&&!nrm(t.t).includes(nrm(r.title))))[0];if(!t)return;return{q:'Which album has the song “'+t.t+'” on it?',a:qzName(r),hide:1,o:qzMix(qzUniq(recs.filter(x=>rkey(x)!=rkey(r)&&(x.tracks||[]).length&&!x.tracks.some(y=>nrm(y.t)==nrm(t.t))).map(qzName)))}},
+ who:r=>{const C=r.credits||[],c=qzMix(C.filter(c=>c.n&&(c.ro||[]).some(x=>/guitar|bass|drum|vocal|piano|keyboard|sax|trumpet|violin|produc|percussion|organ|synth/i.test(x))))[0];if(!c)return;const ro=c.ro.find(x=>/guitar|bass|drum|vocal|piano|keyboard|sax|trumpet|violin|produc|percussion|organ|synth/i.test(x)),mine=new Set(C.map(x=>nrm(x.n)).concat(nrm(bandName(r))));return{q:'Who has the credit “'+ro+'” on “'+r.title+'” by '+bandName(r)+'?',a:c.n,o:qzMix(qzUniq(recs.flatMap(x=>(x.credits||[]).map(y=>y.n))).filter(n=>!mine.has(nrm(n))))}}
+};
+function qzOne(seen,used,no){const kinds=qzMix(Object.keys(QZK).filter(k=>k!=no));for(const strict of [1,0])for(const k of kinds)for(const r of qzMix(recs.filter(r=>r.title&&r.artist)).slice(0,60)){
+ const key=k+r.id;if(used.has(String(r.id))||(strict&&seen.includes(key)))continue;const x=QZK[k](r);if(!x)continue;const o=[],h=new Set([nrm(x.a)||x.a]);for(const w of x.o){const n=nrm(w)||w;if(!h.has(n)){h.add(n);o.push(w)}if(o.length==3)break}
+ if(o.length<(x.two?1:3))continue;used.add(String(r.id));return{k,key,id:String(r.id),q:x.q,a:x.a,two:x.two,hide:x.hide,o:x.two?x.two.map(z=>z.n):qzMix([x.a,...o])}}}
+function qzMake(n){const s=qzGet(),used=new Set(),L=[];let last='';for(let i=0;i<n;i++){const q=qzOne(s.seen,used,last);if(!q)break;last=q.k;L.push(q)}return L}
+function qzNote(q){const s=qzGet();s.seen=s.seen.filter(x=>x!=q.key).concat(q.key).slice(-150);qzPut(s)}
+function qzBtn(){const b=$('qzBtn');if(!b)return;b.style.display=recs.length>=QZ_MIN?'':'none';b.classList.toggle('nw',qzGet().last!=qzDay());b.title=qzGet().last!=qzDay()?'Today\'s quiz is waiting':'Quiz'}
+function qzDraw(h){const o=$('qzOv');clearInterval(qzTm);o.innerHTML='<div class="qzW">'+h+'</div>';o.scrollTop=0}
+const qzTop=t=>`<div class="qzT"><span>${t}</span><button class="qzX" onclick="qzClose()" aria-label="Close quiz">✕</button></div>`;
+function qzOpen(){if(recs.length<QZ_MIN)return;$('qzOv').style.display='block';document.documentElement.classList.add('qzOn');if(!(history.state&&history.state.vgq))history.pushState({vgq:1},'');qzHome()}
+function qzHide(){clearInterval(qzTm);$('qzOv').style.display='none';$('qzOv').innerHTML='';document.documentElement.classList.remove('qzOn');QZ=null;qzBtn()}
+function qzClose(){if($('qzOv').style.display!='block')return;qzHide();if(history.state&&history.state.vgq){vgIgnore=1;history.back()}}
+addEventListener('popstate',()=>{if($('qzOv').style.display=='block'&&!(history.state&&history.state.vgq))qzHide()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')qzClose()});
+const qzDays=n=>n+' day'+(n==1?'':'s');
+function qzHome(){QZ=null;const s=qzGet(),t=qzDay(),n=qzStreak(),done=s.last==t,part=s.day&&s.day.d==t&&s.day.res.length&&!done;
+ qzDraw(qzTop('🧠 Quiz')+`<h2>How well do you know your records?</h2><div class="qzB"><div class="qzS">🔥 ${n}</div><b>${n==1?'day':'days'} in a row</b><br><small>${s.top?'Your longest: '+qzDays(s.top):'Play every day to build your streak'}</small>${done?`<div style="margin-top:14px"><b>✓ Today's quiz is done</b><br>${s.res||''}<br><small>10 new questions tomorrow</small></div>`:`<button class="icg qzG" onclick="qzDaily()">${part?'Carry on with today\'s quiz':'Play today\'s 10 questions'}</button>${n?'<small style="display:block;margin-top:8px">Play today to keep your streak</small>':''}`}</div>
+ <div class="qzB"><b>Free play</b><br><small>10 questions, as often as you like${s.best?' · Best score: '+s.best+' points':''}</small><button class="alt qzG" onclick="qzFree()">Start free play</button></div>`)}
+function qzDaily(){const s=qzGet(),t=qzDay();if(s.last==t)return qzHome();const have=s.day&&s.day.d==t&&s.day.L.every(q=>recs.some(r=>String(r.id)==q.id));if(!have){const L=qzMake(10);if(!L.length)return qzNone();s.day={d:t,L,res:[]};qzPut(s)}QZ={daily:1,d:t,L:s.day.L,res:s.day.res};qzShow()}
+function qzFree(){const L=qzMake(10);if(!L.length)return qzNone();QZ={L,res:[]};qzShow()}
+function qzNone(){qzDraw(qzTop('🧠 Quiz')+'<div class="qzB">There isn\'t enough album information yet. Press <b>Fetch covers</b> in the ☰ menu, then try again.</div>')}
+const qzRec=id=>recs.find(r=>String(r.id)==id);
+const qzPic=r=>r&&qzCov(r)?`<img src="${clean(r.cover)}" alt="" onerror="this.outerHTML=QZ_DISC">`:QZ_DISC;
+const qzBars=()=>'<div class="qzBar">'+QZ.L.map((_,i)=>`<i class="${QZ.res[i]?QZ.res[i].ok?'r':'w':i==QZ.res.length?'n':''}"></i>`).join('')+'</div>';
+function qzShow(){const i=QZ.res.length;if(i>=QZ.L.length)return qzEnd();const q=QZ.L[i],r=qzRec(q.id);QZ.pts=10;QZ.lock=0;
+ const b=(o,j,x)=>`<button class="qzA" onclick="qzPick(${j})">${x||''}${clean(o)}</button>`;
+ qzDraw(qzTop((QZ.daily?'Today\'s quiz':'Free play')+` · ${i+1} of ${QZ.L.length}`)+qzBars()+(q.two?`<div class="qzQ">${clean(q.q)}</div><div class="qz2">${q.two.map((z,j)=>b(z.n,j,`<div class="qzC">${qzPic(qzRec(z.id))}</div>`)).join('')}</div>`:`<div class="qzC" id="qzP">${q.hide?QZ_DISC:q.k=='cover'?`<img id="qzI" alt="Blurred album cover" style="filter:blur(26px);transform:scale(1.25)">`:qzPic(r)}</div><div class="qzQ">${clean(q.q)}</div>${q.k=='cover'?'<div style="text-align:center;margin:-8px 0 12px"><small>Quicker is better: <b id="qzN">20</b> points</small></div>':''}<div>${q.o.map((o,j)=>b(o,j)).join('')}</div>`)+'<div id="qzR" aria-live="polite"></div>');
+ if(q.k=='cover'){QZ.pts=20;const m=$('qzI');m.onload=()=>{const t0=Date.now();clearInterval(qzTm);qzTm=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/15000);m.style.filter=`blur(${(26*(1-k)).toFixed(1)}px)`;if(QZ){QZ.pts=20-Math.floor(k*10);const n=$('qzN');if(n)n.textContent=QZ.pts}if(k==1)clearInterval(qzTm)},150)};
+  m.onerror=()=>{if(!QZ||QZ.L[i]!==q||QZ.lock)return;let n;for(let a=0;a<8&&(!n||n.k=='cover');a++)n=qzOne([],new Set(QZ.L.map(x=>x.id)),'cover')||qzOne([],new Set(),'cover');if(!n)return m.outerHTML=QZ_DISC;QZ.L[i]=n;qzKeep();qzShow()};m.src=r?r.cover:''}}
+function qzKeep(){if(!QZ.daily)return;const s=qzGet();s.day={d:QZ.d,L:QZ.L,res:QZ.res};qzPut(s)}
+function qzFact(r,q){if(!r)return'';const w=(r.about&&r.about.wiki)||r.wk,S=w&&w.x?lat(w.x).split(/(?<=[.!?])\s+(?=[A-Z“"])/).filter(x=>x.length>40&&x.length<280):[];
+ if(S.length)return S[Math.floor(Math.random()*Math.min(S.length,6))];
+ const c=qzMix((r.credits||[]).map(c=>({c,n:recs.filter(x=>(x.credits||[]).some(y=>y.id==c.id)).length})).filter(x=>x.n>1))[0];if(c)return c.c.n+' is credited on '+c.n+' of your records.';
+ const n=recs.filter(x=>nrm(bandName(x))==nrm(bandName(r))).length;if(n>1)return 'You have '+n+' records by '+bandName(r)+'.';return r.country&&r.year?'Your copy was released in '+r.country+' in '+r.year+'.':''}
+function qzPick(j){if(!QZ||QZ.lock)return;QZ.lock=1;clearInterval(qzTm);const q=QZ.L[QZ.res.length],ok=q.o[j]===q.a,p=ok?QZ.pts:0,r=qzRec(q.id);
+ document.querySelectorAll('#qzOv .qzA').forEach((b,i)=>{b.disabled=true;b.classList.add(q.o[i]===q.a?'r':i==j?'w':'d')});
+ QZ.res.push({ok:ok?1:0,p});qzKeep();qzNote(q);if(QZ.daily&&QZ.res.length>=QZ.L.length)qzDone();
+ const P=$('qzP');if(q.k=='cover'){const m=$('qzI');if(m){m.style.filter='none';m.style.transform='none'}}else if(P&&q.hide)P.innerHTML=qzPic(r);
+ const f=qzFact(r,q),yr=q.two?q.two.map(z=>clean(z.n)+': <b>'+clean(String(z.y))+'</b>').join('<br>')+'<br>':'';const bar=document.querySelector('#qzOv .qzBar');if(bar)bar.outerHTML=qzBars();
+ $('qzR').innerHTML=`<div class="qzQ" style="margin:10px 0">${ok?`✅ Right! +${p} points`:'❌ Not this time'+(q.two?'':' – it\'s '+clean(q.a))}</div>${yr?`<div class="qzF">${yr}</div>`:''}${f?`<div class="qzF"><b>Did you know?</b><br>${clean(f)}</div>`:''}<button class="icg qzG" id="qzNx" onclick="qzShow()">${QZ.res.length<QZ.L.length?'Next question':'See my score'}</button>`;
+ if(ok&&P&&P.querySelector('svg'))P.classList.add('spin');const nx=$('qzNx');nx.focus({preventScroll:true});nx.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+const qzSum=()=>({n:QZ.res.filter(x=>x.ok).length,p:QZ.res.reduce((a,x)=>a+x.p,0)});
+function qzDone(){const s=qzGet();if(s.last>=QZ.d)return;const x=qzSum();s.streak=s.last==QZ.d-1?s.streak+1:1;s.last=QZ.d;s.top=Math.max(s.top,s.streak);s.res=x.n+' of '+QZ.L.length+' right · '+x.p+' points';qzPut(s);qzBtn()}
+function qzEnd(){const x=qzSum(),t=QZ.L.length,k=x.n/t,s=qzGet();let nb='';if(!QZ.daily&&!QZ.sv){QZ.sv=1;if(x.p>s.best){nb=s.best?'🎉 New best score!':'';s.best=x.p;qzPut(s)}}
+ qzDraw(qzTop(QZ.daily?'Today\'s quiz':'Free play')+qzBars()+`<div class="qzB"><div class="qzS">${x.n} of ${t}</div><b>${k==1?'Perfect! Record expert':k>=.8?'Record expert':k>=.5?'Good ear!':'Time to spin a few of these again'}</b><br>${x.p} points${nb?'<br><b>'+nb+'</b>':''}${QZ.daily?`<div style="margin-top:12px;font-size:20px"><b>🔥 ${qzDays(qzStreak())} in a row</b></div><small>10 new questions tomorrow</small>`:''}</div>
+ <p style="margin:18px 0 4px"><b>Albums in this round</b> <small>(tap to open)</small></p>${QZ.L.map((q,i)=>{const r=qzRec(q.id);return r?`<button class="qzL" onclick="qzAlb(${i})">${QZ.res[i].ok?'✅':'❌'}<span>${clean(qzName(r))}</span>›</button>`:''}).join('')}
+ <button class="icg qzG" onclick="qzFree()">${QZ.daily?'Keep going with free play':'Play again'}</button><button class="alt qzG" onclick="qzClose()">Close</button><p style="text-align:center"><small>Data provided by Discogs</small></p>`)}
+function qzAlb(i){const id=QZ.L[i].id;qzClose();afterBack(()=>{if(view!='col')setView('col');openModal(id)})}
+const _rnQz=render;render=function(){const r=_rnQz.apply(this,arguments);qzBtn();return r};const _svQz=save;save=function(){const r=_svQz.apply(this,arguments);qzBtn();return r};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)qzBtn()});qzBtn();
 </script>
