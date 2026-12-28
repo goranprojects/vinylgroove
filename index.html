@@ -901,7 +901,7 @@ function srMark(){$('srBtn').classList.toggle('act',document.body.classList.cont
 const _rnS=render;render=function(){_rnS.apply(this,arguments);srMark()};
 // Part 3f – menu items all look and work the same: one button each, with an icon
 $('thBtn').style.marginTop='0';document.querySelectorAll('#settings > button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(o.includes("'csv'"))b.textContent='📥 Import CSV';if(o.includes('fetchCovers'))b.textContent='🖼 Fetch covers'});
-$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 263</div>');
+$('settings').insertAdjacentHTML('beforeend','<div id="appV" style="text-align:center;font:11px Arial;opacity:.55;margin:12px 0 2px">Grooveby · version 264</div>');
 // Part 3g – Grooveby's own Discogs key (set in api, box 1): search, scan and covers work without a token; your own token is optional; "Data provided by Discogs" credits and notice
 tokStat=function(){const s=$('tokstat'),g=$('dgSt');if(s)s.textContent=localStorage.dtoken?'✓ added':'· optional';if(g)g.textContent=window.dgOk===false?'✗ Grooveby’s Discogs key is not working right now'+(localStorage.dtoken?' – your own token is used instead.':'.'):window.dgOk?'✓ Grooveby’s Discogs key is working':''};
 (()=>{const d=$('dtBox');if(!d)return;d.style.display='none';const h=d.querySelector('.tokhelp');if(h)h.innerHTML='<b>YOUR OWN DISCOGS TOKEN – OPTIONAL</b><small>You don’t need one: Grooveby has its own Discogs key for search, scan and covers. Add your own token only to see what your collection is worth. <a href="https://www.discogs.com/settings/developers" target="_blank">Get yours here</a>: log in, click <i>Generate new token</i>, paste it below and press Save.</small><small id="dgSt" style="display:block;margin-top:6px"></small>';const b=d.previousElementSibling;if(b&&b.firstChild&&b.firstChild.nodeType==3)b.firstChild.textContent='🔑 Your Discogs token ';tokStat()})();
@@ -1850,4 +1850,10 @@ function qzEnd(){const x=qzSum(),t=QZ.L.length,k=x.n/t,s=qzGet();let nb='';if(!Q
 function qzAlb(i){const id=QZ.L[i].id;qzClose();afterBack(()=>{if(view!='col')setView('col');openModal(id)})}
 const _rnQz=render;render=function(){const r=_rnQz.apply(this,arguments);qzBtn();return r};const _svQz=save;save=function(){const r=_svQz.apply(this,arguments);qzBtn();return r};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)qzBtn()});qzBtn();
+/* Part 3bx – the barcode number is cleared for the next record: after adding, when a new scan or photo starts, and when the Add window opens */
+const bcClr=()=>{const b=$('bcIn');if(b)b.value=''};
+const _arBc=addRelease;addRelease=async function(id,toWant){const L=()=>(toWant?wants:recs).some(x=>x.id==String(id)),had=L();const r=await _arBc.apply(this,arguments);if(!had&&L())bcClr();return r};
+const _ssBc=scanStart;scanStart=function(){bcClr();return _ssBc.apply(this,arguments)};const _aiBc=aiCore;aiCore=function(){bcClr();return _aiBc.apply(this,arguments)};
+const _taBc=toggleAdd;toggleAdd=function(){const was=$('addBox').style.display=='block',r=_taBc.apply(this,arguments);if(!was)bcClr();return r};
+const _bfBc=bcFind;window.bcFind=function(){$('results').innerHTML='';return _bfBc.apply(this,arguments)};
 </script>

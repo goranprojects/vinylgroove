@@ -288,6 +288,16 @@ test('For you is gone, the other AI buttons still work with an AI key', { recs: 
   await p.evaluate(() => { setView('col'); return openModal('1'); }); ok(await p.locator('#aiPBtn').isVisible()); await p.click('#aiPBtn'); match(await p.innerText('#aiP'), /Grade from a photo[\s\S]*story[\s\S]*question/i);
 });
 
+test('scanning several records: the old barcode number is gone each time', async ({ p }) => {
+  await p.evaluate(() => { window.BarcodeDetector = class { async detect() { return window.CODE ? [{ rawValue: window.CODE }] : []; } }; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); setInterval(() => { g.fillStyle = '#' + (100 + Math.floor(Math.random() * 899)); g.fillRect(0, 0, 64, 64); }, 60); const md = { getUserMedia: async () => c.captureStream(5) }; Object.defineProperty(navigator, 'mediaDevices', { value: md, configurable: true }); toggleAdd(); });
+  for (const code of ['5012345678900', '4006381333931']) {
+    await p.evaluate(() => { window.CODE = ''; scanStart(); }); equal(await p.inputValue('#bcIn'), ''); await p.evaluate(c => { window.CODE = c; }, code);
+    await until(p, c => $('bcIn').value == c && !!$('results').querySelector('.res'), code);
+  }
+  await p.evaluate(() => addRelease(501, 0)); equal(await count(p), 1); equal(await p.inputValue('#bcIn'), '');
+  await p.evaluate(() => { closeModal(); $('bcIn').value = '123456'; adClose(); }); await p.waitForTimeout(400); await p.evaluate(() => toggleAdd()); equal(await p.inputValue('#bcIn'), '');
+});
+
 // ---------- run ----------
 (async () => {
   const want = process.argv.slice(2).join(' ').toLowerCase(), list = tests.filter(t => t.name.toLowerCase().includes(want)), bad = [], queue = [...list];
