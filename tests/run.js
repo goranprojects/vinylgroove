@@ -298,6 +298,14 @@ test('scanning several records: the old barcode number is gone each time', async
   await p.evaluate(() => { closeModal(); $('bcIn').value = '123456'; adClose(); }); await p.waitForTimeout(400); await p.evaluate(() => toggleAdd()); equal(await p.inputValue('#bcIn'), '');
 });
 
+const SR = [['Pearl Jam', 'Ten', ['Jeremy Example'], 'Epic'], ['Fleetwood Mac', "Peter Green's Fleetwood Mac", ['Jeremy Spencer'], 'Blue Horizon'], ['Talking Heads', 'Remain In Light', ['David Byrne'], 'Sire'], ['AC/DC', 'Powerage', ['Bon Scott'], 'Atlantic'], ['Đorđe Balašević', 'Pub', ['Remi Kabaka'], 'Jugoton'], ["Guns N' Roses", 'Lies', ['Slash'], 'Geffen'], ['Azra (2)', 'Filigranski Pločnici', ['Branimir Štulić'], 'Jugoton']].map(([artist, title, c, label], i) => rec(i + 1, { artist, title, label, credits: c.map((n, k) => ({ n: String(n), id: 50 + i, ro: ['Guitar'] })) }));
+test('search finds the start of words, not letters in the middle', { recs: SR }, async ({ p }) => {
+  const find = q => p.evaluate(q => { $('q').value = q; $('q').oninput(); return filtered().map(r => +r.id).sort(); }, q);
+  for (const [q, want] of [['rem', [3]], ['REM ', [3]], ['r.e.m.', [3]], ['jeremy', [1, 2]], ['jeremy spencer', [2]], ['acdc', [4]], ['ac/dc', [4]], ['balasevic', [5]], ['djo', []], ['đorđe', [5]], ['guns n roses', [6]], ["guns n'", [6]], ['jugoton', [5, 7]], ['azra (2)', [7]], ['azra jugoton', [7]], ['stulic', [7]], ['mac fleet', [2]], ['', [1, 2, 3, 4, 5, 6, 7]]]) deepEqual(await find(q), want, q);
+  await p.evaluate(() => { recs = recs.filter(r => r.id != 3); recs.push({ ...recs[0], id: '9', artist: 'R.E.M.', title: 'Green', credits: [] }); }); deepEqual(await find('rem'), [9]);
+  await p.evaluate(() => { recs = recs.filter(r => r.id != 9); $('q').value = 'REM'; $('q').oninput(); }); await until(p, () => /“REM” is not in your collection/.test($('view').textContent)); await p.click('#view button'); equal(await p.evaluate(() => filtered().length), 6);
+});
+
 // ---------- run ----------
 (async () => {
   const want = process.argv.slice(2).join(' ').toLowerCase(), list = tests.filter(t => t.name.toLowerCase().includes(want)), bad = [], queue = [...list];
